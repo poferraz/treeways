@@ -2,5 +2,5 @@
 # 04_ui-and-design
 
 - [App Shell & Bottom Sheet](app-shell-and-sheet.md) - Mobile-first shell, safe-area viewport, toolbar, and 4-state bottom sheet (verified)
-- [Design Tokens & Theme](design-tokens.md) - Locked Gate 3 Pantone tokens in DESIGN.md vs pre-Angle-5 tokens.css (verified)
 - [Field Guide & Continuation](field-guide-card.md) - Record-vs-reference profile engine, honesty rules, and pre-Angle-5 inspector UI (verified)
+- [Design Tokens & Theme](theme-palette.md) - Locked Gate 3 Pantone tokens in DESIGN.md vs pre-Angle-5 tokens.css (verified)

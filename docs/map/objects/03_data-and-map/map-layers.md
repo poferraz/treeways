@@ -30,7 +30,7 @@ Citations: `src/map/map-controller.js:10-100`, `src/map/map-style.js:1`, `src/ma
 
 - **owns:** `MapLibreMap` instance, `trees`/`route`/`route-stops` sources, WebGL recovery flags
 - **owned-by:** `src/main.js`
-- **joins:** [Data Worker & Spatial Grid](data-worker.md) (supplies viewport GeoJSON slices), [Design Tokens](../04_ui-and-design/design-tokens.md) (Angle 5 Pantone palette target)
+- **joins:** [Data Worker & Spatial Grid](data-worker.md) (supplies viewport GeoJSON slices), [Design Tokens](../04_ui-and-design/theme-palette.md) (Angle 5 Pantone palette target)
 - **looks-like-but-is-not:** `public/sw.js` (external basemap tiles bypass SW cache untouched)
 
 ## If you change this

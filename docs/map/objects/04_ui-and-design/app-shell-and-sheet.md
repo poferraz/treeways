@@ -31,7 +31,7 @@ Citations: `index.html:5-14`, `src/ui/app-shell.js:3-93`, `src/ui/bottom-sheet.j
 
 - **owns:** layout slots (`toolbar`, `mapActionsDock`, `offlineNotice`, `sheet`), sheet state machine
 - **owned-by:** `src/main.js`
-- **joins:** [Design Tokens & Theme](design-tokens.md), [Field Guide & Continuation](field-guide-card.md), [Platform Adapter](../01_state-and-platform/platform-adapter.md) (A2HS / SW update pill slots in Angle 5)
+- **joins:** [Design Tokens & Theme](theme-palette.md), [Field Guide & Continuation](field-guide-card.md), [Platform Adapter](../01_state-and-platform/platform-adapter.md) (A2HS / SW update pill slots in Angle 5)
 - **looks-like-but-is-not:** `src/core/store.js` `sheet` slice (sheet component manages drag/ARIA locally and notifies caller)
 
 ## If you change this
