@@ -20,7 +20,7 @@ export function renderTrailCatalogue(root, trails, { onBack, onSelect }) {
   root.append(header, notice, filters, list);
 }
 
-export function renderTrailDetail(root, trail, { onBack }) {
+export function renderTrailDetail(root, trail, { onBack, onStopSelect = null, onCustomize = null }) {
   root.replaceChildren();
   root.scrollTop = 0;
   const header = document.createElement('header');
@@ -44,14 +44,17 @@ export function renderTrailDetail(root, trail, { onBack }) {
   );
 
   const directions = document.createElement('div');
-  directions.className = 'primary-actions trail-directions';
+  directions.className = onCustomize ? 'btn-row' : 'primary-actions trail-directions';
   const walkingLink = document.createElement('a');
-  walkingLink.className = 'primary-action';
+  walkingLink.className = 'btn-primary';
   walkingLink.href = googleWalkingDirectionsUrl(orderedClusterStops(trail).map(stop => stop.anchor));
   walkingLink.target = '_blank';
   walkingLink.rel = 'noopener noreferrer';
   walkingLink.textContent = 'Open walking directions';
   directions.append(walkingLink);
+  if (onCustomize) {
+    directions.append(action('Customize copy', 'btn-secondary', () => onCustomize(trail)));
+  }
 
   const caveat = document.createElement('p');
   caveat.className = 'data-caution';
@@ -64,7 +67,12 @@ export function renderTrailDetail(root, trail, { onBack }) {
     const number = document.createElement('span');
     number.className = 'stop-number';
     number.textContent = String(index + 1);
-    const identity = document.createElement('span');
+    const identity = onStopSelect ? document.createElement('button') : document.createElement('span');
+    if (onStopSelect) {
+      identity.setAttribute('type', 'button');
+      identity.className = 'stop-row-btn';
+      identity.addEventListener('click', () => onStopSelect(stop, index));
+    }
     const name = document.createElement('strong');
     name.textContent = stop.locationLabel;
     const details = document.createElement('small');
