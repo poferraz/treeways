@@ -48,12 +48,13 @@ let treeReadCount = 0;
 let nearbySeq = 0;
 
 // Lazy module caches
-let fieldGuideMod, walkPanelMod, walkDomainMod, trailMod, a2hsMod;
+let fieldGuideMod, walkPanelMod, walkDomainMod, trailMod, a2hsMod, onboardingMod;
 const loadFieldGuide = () => (fieldGuideMod ??= import('./ui/field-guide-panel.js'));
 const loadWalkPanel = () => (walkPanelMod ??= import('./ui/walk-panel.js'));
 const loadWalkDomain = () => (walkDomainMod ??= import('./domain/walk-plan.js'));
 const loadTrailUi = () => (trailMod ??= import('./ui/trail-browser.js'));
 const loadA2hsUi = () => (a2hsMod ??= import('./ui/a2hs-coach.js'));
+const loadOnboarding = () => (onboardingMod ??= import('./ui/onboarding-guide.js'));
 
 async function start() {
   shell = createAppShell();
@@ -117,6 +118,7 @@ async function start() {
   shell.searchSlot.append(search);
   shell.actionsSlot.append(createLocationButton(), shell.overflowBtn);
 
+  shell.guideMenuBtn.addEventListener('click', () => { closeOverflow(); void openOnboardingGuide(); });
   shell.themeMenuBtn.addEventListener('click', () => {
     closeOverflow();
     const next = document.documentElement.dataset.theme === 'dusk' ? 'daylight' : 'dusk';
@@ -134,6 +136,7 @@ async function start() {
 
   if (!platform.getPref(MICRO_KEY, '')) {
     shell.microGuide.hidden = false;
+    shell.microGuideOpen.addEventListener('click', () => void openOnboardingGuide());
     shell.microClose.addEventListener('click', dismissMicroGuide);
   }
 
@@ -143,6 +146,7 @@ async function start() {
   shell.inventoryToggle.addEventListener('click', () => void toggleInventoryMode());
   shell.sheet.onClose(clearSelection);
   shell.routeCapsule.addEventListener('click', () => void openActiveWalk());
+  shell.routeCapsuleClear.addEventListener('click', clearWalk);
 
   try {
     const saved = JSON.parse(sessionStorage.getItem(STATE_KEY) || 'null');
@@ -365,6 +369,7 @@ function clearWalk() {
   isCustomizingWalk = false;
   updateRouteCapsule();
   clearSelection();
+  status.announce('Walk cleared. Showing nearby trees.');
 }
 
 function clearSelection() {
@@ -407,6 +412,7 @@ async function showTrail(trail) {
   shell.map.dataset.view = 'trail';
   map?.showWalkPlan(activeWalkPlan);
   updateRouteCapsule();
+  shell.sheet.setSelectionActive(true);
   shell.sheet.setState('half');
   mod.renderTrailDetail(shell.inspector, trail, {
     onBack: () => void showTrails(),
@@ -420,7 +426,8 @@ async function showTrail(trail) {
       map?.showWalkPlan(activeWalkPlan);
       updateRouteCapsule();
       await renderActiveWalk();
-    }
+    },
+    onClear: clearWalk
   });
   status.announce(`${trail.name} selected. ${trail.clusterStops.length} tree-rich area stops.`);
 }
@@ -430,6 +437,15 @@ function maybeShowA2hs() {
   if (platform.installCoach.isDismissed()) return;
   if (!platform.isIosSafari() && !platform.installCoach.canPrompt()) return;
   void openA2hsCoach();
+}
+
+async function openOnboardingGuide() {
+  dismissMicroGuide();
+  const mod = await loadOnboarding();
+  activeView = 'guide';
+  shell.sheet.setSelectionActive(true);
+  shell.sheet.setState('full');
+  mod.renderOnboardingGuide(shell.inspector, { onDone: clearSelection });
 }
 
 async function openA2hsCoach() {
@@ -501,8 +517,9 @@ function updateInventoryToggle(loading = false) {
 }
 
 function updateRouteCapsule() {
-  if (!activeWalkPlan?.stops?.length) { shell.routeCapsule.hidden = true; return; }
+  if (!activeWalkPlan?.stops?.length) { shell.routeCapsuleGroup.hidden = true; return; }
   const n = activeWalkPlan.stops.length;
+  shell.routeCapsuleGroup.hidden = false;
   shell.routeCapsule.hidden = false;
   shell.routeCapsule.textContent = `Walk · ${n} ${n === 1 ? 'stop' : 'stops'}`;
 }

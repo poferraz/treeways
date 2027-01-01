@@ -2,57 +2,41 @@ import { createBottomSheet } from './bottom-sheet.js';
 import { svgIcon } from './icons.js';
 
 export function createAppShell() {
-  const app = document.createElement('main');
-  app.className = 'app-shell';
+  const app = el('main', 'app-shell');
 
-  const skipLink = document.createElement('a');
-  skipLink.className = 'skip-link';
+  const skipLink = /** @type {HTMLAnchorElement} */ (el('a', 'skip-link', 'Skip to nearby trees'));
   skipLink.href = '#nearby-results';
-  skipLink.textContent = 'Skip to nearby trees';
 
-  const map = document.createElement('section');
+  const map = el('section');
   map.id = 'map';
   map.dataset.view = 'overview';
   map.setAttribute('role', 'region');
   map.setAttribute('aria-label', 'Interactive tree map of Vancouver');
 
-  const toolbar = document.createElement('header');
-  toolbar.className = 'toolbar';
+  const toolbar = el('header', 'toolbar');
   toolbar.setAttribute('aria-label', 'Map controls');
 
-  const cityContext = document.createElement('div');
-  cityContext.className = 'city-context';
-  const brand = document.createElement('span');
-  brand.className = 'wordmark';
-  brand.textContent = 'Treeways';
-  const place = document.createElement('span');
-  place.className = 'city-place';
-  place.textContent = `Vancouver · ${currentSeason()}`;
-  cityContext.append(brand, place);
+  const cityContext = el('div', 'city-context');
+  cityContext.append(el('span', 'wordmark', 'Treeways'), el('span', 'city-place', `Vancouver · ${currentSeason()}`));
 
-  const searchSlot = document.createElement('div');
-  searchSlot.className = 'toolbar-search';
-  const actionsSlot = document.createElement('div');
-  actionsSlot.className = 'toolbar-actions';
+  const searchSlot = el('div', 'toolbar-search');
+  const actionsSlot = el('div', 'toolbar-actions');
 
-  const overflowBtn = document.createElement('button');
-  overflowBtn.type = 'button';
-  overflowBtn.className = 'icon-button overflow-button';
-  overflowBtn.setAttribute('aria-label', 'More options');
+  const overflowBtn = btn('icon-button overflow-button', '', 'More options');
   overflowBtn.setAttribute('aria-expanded', 'false');
   overflowBtn.setAttribute('aria-controls', 'overflow-menu');
   overflowBtn.append(svgIcon('more'));
 
-  const overflowMenu = document.createElement('div');
+  const overflowMenu = el('div', 'overflow-menu');
   overflowMenu.id = 'overflow-menu';
-  overflowMenu.className = 'overflow-menu';
   overflowMenu.hidden = true;
   overflowMenu.setAttribute('role', 'menu');
 
+  const guideMenuBtn = menuButton('How Treeways works');
   const themeMenuBtn = menuButton('Use dusk theme');
   const a2hsMenuBtn = menuButton('Add to Home Screen');
   const sourcesMenuBtn = menuButton('About the tree data');
-  overflowMenu.append(themeMenuBtn, a2hsMenuBtn, sourcesMenuBtn);
+  overflowMenu.append(guideMenuBtn, themeMenuBtn, a2hsMenuBtn, sourcesMenuBtn);
 
   overflowBtn.addEventListener('click', () => {
     const next = !overflowMenu.hidden;
@@ -62,64 +46,46 @@ export function createAppShell() {
 
   toolbar.append(cityContext, searchSlot, actionsSlot);
 
-  const microGuide = document.createElement('div');
-  microGuide.className = 'micro-guide';
+  const microGuide = el('div', 'micro-guide');
   microGuide.hidden = true;
-  const microText = document.createElement('p');
-  microText.textContent = 'Pick a mood + 15 min for a walk, or tap any tree.';
-  const microClose = document.createElement('button');
-  microClose.type = 'button';
-  microClose.setAttribute('aria-label', 'Dismiss quick guide');
+  const microActions = el('div', 'micro-guide-actions');
+  const microGuideOpen = btn('micro-guide-action', 'Guide', 'How Treeways works');
+  const microClose = btn('micro-guide-close', '', 'Dismiss quick guide');
   microClose.append(svgIcon('close'));
-  microGuide.append(microText, microClose);
+  microActions.append(microGuideOpen, microClose);
+  microGuide.append(el('p', '', 'New here? Filter trees, build a walk, or tap any pin.'), microActions);
 
-  const inspectorContent = document.createElement('div');
-  inspectorContent.className = 'inspector-content';
+  const inspectorContent = el('div', 'inspector-content');
   const sheet = createBottomSheet(inspectorContent);
 
-  const routeCapsule = document.createElement('button');
-  routeCapsule.type = 'button';
-  routeCapsule.className = 'route-capsule';
-  routeCapsule.hidden = true;
+  const routeCapsuleGroup = el('div', 'route-capsule-group');
+  routeCapsuleGroup.hidden = true;
+  const routeCapsule = btn('route-capsule');
+  const routeCapsuleClear = btn('route-capsule-clear', '', 'Cancel active walk');
+  routeCapsuleClear.append(svgIcon('close'));
+  routeCapsuleGroup.append(routeCapsule, routeCapsuleClear);
 
-  const inventoryToggle = document.createElement('button');
-  inventoryToggle.type = 'button';
-  inventoryToggle.className = 'inventory-toggle';
+  const inventoryToggle = btn('inventory-toggle', '', 'All public trees');
   inventoryToggle.setAttribute('role', 'switch');
-  inventoryToggle.setAttribute('aria-label', 'All public trees');
   inventoryToggle.setAttribute('aria-checked', 'false');
-  const inventoryCopy = document.createElement('span');
-  inventoryCopy.className = 'inventory-toggle-copy';
-  const inventoryLabel = document.createElement('strong');
-  inventoryLabel.textContent = 'All public trees';
-  const inventoryStatus = document.createElement('small');
-  inventoryStatus.className = 'inventory-toggle-status';
-  inventoryStatus.textContent = 'Highlights load first';
-  inventoryCopy.append(inventoryLabel, inventoryStatus);
-  const inventoryTrack = document.createElement('span');
-  inventoryTrack.className = 'inventory-toggle-track';
+  const inventoryCopy = el('span', 'inventory-toggle-copy');
+  inventoryCopy.append(el('strong', '', 'All public trees'), el('small', 'inventory-toggle-status', 'Highlights load first'));
+  const inventoryTrack = el('span', 'inventory-toggle-track');
   inventoryTrack.setAttribute('aria-hidden', 'true');
   inventoryToggle.append(inventoryCopy, inventoryTrack);
 
-  const mapActionsDock = document.createElement('div');
-  mapActionsDock.className = 'map-actions-dock';
-  mapActionsDock.append(inventoryToggle, routeCapsule);
+  const mapActionsDock = el('div', 'map-actions-dock');
+  mapActionsDock.append(inventoryToggle, routeCapsuleGroup);
 
-  const offlineNotice = document.createElement('p');
-  offlineNotice.className = 'offline-notice';
+  const offlineNotice = el('p', 'offline-notice');
   offlineNotice.hidden = true;
   offlineNotice.setAttribute('role', 'status');
 
-  const swUpdatePill = document.createElement('div');
-  swUpdatePill.className = 'sw-update-pill';
+  const swUpdatePill = el('div', 'sw-update-pill');
   swUpdatePill.hidden = true;
   swUpdatePill.setAttribute('role', 'status');
-  const swText = document.createElement('span');
-  swText.textContent = 'New app version ready';
-  const swReloadBtn = document.createElement('button');
-  swReloadBtn.type = 'button';
-  swReloadBtn.textContent = 'Reload';
-  swUpdatePill.append(swText, swReloadBtn);
+  const swReloadBtn = btn('', 'Reload');
+  swUpdatePill.append(el('span', '', 'New app version ready'), swReloadBtn);
 
   app.append(skipLink, map, toolbar, overflowMenu, microGuide, mapActionsDock, offlineNotice, swUpdatePill, sheet.element);
   return {
@@ -130,27 +96,43 @@ export function createAppShell() {
     actionsSlot,
     overflowBtn,
     overflowMenu,
+    guideMenuBtn,
     themeMenuBtn,
     a2hsMenuBtn,
     sourcesMenuBtn,
     microGuide,
+    microGuideOpen,
     microClose,
     inspector: inspectorContent,
     sheet,
     inventoryToggle,
+    routeCapsuleGroup,
     routeCapsule,
+    routeCapsuleClear,
     offlineNotice,
     swUpdatePill,
     swReloadBtn
   };
 }
 
+function el(tag, cls = '', text = '') {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function btn(cls = '', text = '', label = '') {
+  const node = /** @type {HTMLButtonElement} */ (el('button', cls, text));
+  node.type = 'button';
+  if (label) node.setAttribute('aria-label', label);
+  return node;
+}
+
 function menuButton(text) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.setAttribute('role', 'menuitem');
-  btn.textContent = text;
-  return btn;
+  const node = btn('', text);
+  node.setAttribute('role', 'menuitem');
+  return node;
 }
 
 function currentSeason(date = new Date()) {

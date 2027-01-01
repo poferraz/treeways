@@ -1,4 +1,5 @@
 import { orderedClusterStops } from '../domain/trails.js';
+import { svgIcon } from './icons.js';
 import { googleWalkingDirectionsUrl } from './route-builder.js';
 
 export function renderTrailCatalogue(root, trails, { onBack, onSelect }) {
@@ -20,12 +21,23 @@ export function renderTrailCatalogue(root, trails, { onBack, onSelect }) {
   root.append(header, notice, filters, list);
 }
 
-export function renderTrailDetail(root, trail, { onBack, onStopSelect = null, onCustomize = null }) {
+export function renderTrailDetail(root, trail, { onBack, onStopSelect = null, onCustomize = null, onClear = null }) {
   root.replaceChildren();
   root.scrollTop = 0;
   const header = document.createElement('header');
   header.className = 'trail-detail-header';
-  header.append(action('All trails', 'text-button back-button', onBack));
+  const topBar = document.createElement('div');
+  topBar.className = 'walk-top-bar';
+  topBar.append(action('All trails', 'text-button back-button', onBack));
+  if (onClear) {
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'btn-clear-inline';
+    clear.append(svgIcon('close'), document.createTextNode('Clear walk'));
+    clear.addEventListener('click', onClear);
+    topBar.append(clear);
+  }
+  header.append(topBar);
   const label = document.createElement('p');
   label.className = 'section-label';
   label.textContent = `${trail.neighbourhoodName} · ${trail.theme.displayName}`;

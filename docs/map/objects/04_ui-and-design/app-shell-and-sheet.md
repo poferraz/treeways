@@ -21,11 +21,12 @@ Separating the full-bleed map canvas from a drag/keyboard-accessible sheet lets 
 ## Shape
 
 - `index.html:5` enables `viewport-fit=cover`; lines `7-12` configure iOS/Android standalone PWA metadata and icons.
-- `createAppShell()` returns `{ app, map, toolbar, searchSlot, actionsSlot, inspector, sheet, inventoryToggle, routeCapsule, offlineNotice }`.
-- `createBottomSheet(content)` supports `STATES = ['map', 'peek', 'half', 'full']`, pointer + touch drag (`> 36px` threshold), `ArrowUp`/`ArrowDown`/`Escape` keys, `showMap`, and `close`.
+- `createAppShell()` returns `{ app, map, toolbar, searchSlot, actionsSlot, overflowBtn, overflowMenu, guideMenuBtn, themeMenuBtn, a2hsMenuBtn, sourcesMenuBtn, microGuide, microGuideOpen, microClose, inspector, sheet, inventoryToggle, routeCapsuleGroup, routeCapsule, routeCapsuleClear, offlineNotice, swUpdatePill, swReloadBtn }`.
+- `createBottomSheet(content)` supports `STATES = ['map', 'peek', 'half', 'full']`, pointer + touch header drag (`> 32px` threshold, ignoring header action buttons), `ArrowUp`/`ArrowDown`/`Escape` keys, styled floating up/down pill handle (`Explore` / `Expand` / `Collapse` with rotating chevron), `Map` pill, and `Close` button.
+- `routeCapsuleGroup` pairs the active walk capsule with a `44×48px` `Cancel active walk` button (`routeCapsuleClear`); `guideMenuBtn` and `microGuideOpen` lazily load `src/ui/onboarding-guide.js`.
 - `inventoryToggle` exposes `role="switch"` for explicit opt-in from highlights to all public trees.
 
-Citations: `index.html:5-14`, `src/ui/app-shell.js:3-93`, `src/ui/bottom-sheet.js:3-154`
+Citations: `index.html:5-14`, `src/ui/app-shell.js:4-184`, `src/ui/bottom-sheet.js:1-158`, `src/ui/onboarding-guide.js:1-74`
 
 ## Connected to
 
@@ -50,4 +51,5 @@ Citations: `index.html:5-14`, `src/ui/app-shell.js:3-93`, `src/ui/bottom-sheet.j
 
 - Source: `src/ui/app-shell.js`
 - Source: `src/ui/bottom-sheet.js`
+- Source: `src/ui/onboarding-guide.js`
 - Source: `index.html`

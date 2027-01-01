@@ -44,13 +44,26 @@ export function renderWalkPanel(root, walkPlan, options = {}) {
   band.append(badgeText);
   root.append(band);
 
-  if (onBack) {
-    const back = document.createElement('button');
-    back.type = 'button';
-    back.className = 'text-button back-button';
-    back.textContent = 'Back to nearby trees';
-    back.addEventListener('click', onBack);
-    root.append(back);
+  if (onBack || onClear) {
+    const topBar = document.createElement('div');
+    topBar.className = 'walk-top-bar';
+    if (onBack) {
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'text-button back-button';
+      back.textContent = 'Back to nearby trees';
+      back.addEventListener('click', onBack);
+      topBar.append(back);
+    }
+    if (onClear) {
+      const clear = document.createElement('button');
+      clear.type = 'button';
+      clear.className = 'btn-clear-inline';
+      clear.append(svgIcon('close'), document.createTextNode('Clear walk'));
+      clear.addEventListener('click', onClear);
+      topBar.append(clear);
+    }
+    root.append(topBar);
   }
 
   const title = document.createElement('h1');
@@ -160,15 +173,6 @@ export function renderWalkPanel(root, walkPlan, options = {}) {
     ? 'Accessibility, right of access, safety, and live conditions remain unknown. Check current conditions before setting out.'
     : 'Generated loops and custom routes are not human reviewed. Accessibility, safety, crossings, and access remain unknown.';
   root.append(caveat);
-
-  if (onClear) {
-    const clear = document.createElement('button');
-    clear.type = 'button';
-    clear.className = 'text-button clear-route';
-    clear.textContent = 'Clear walk';
-    clear.addEventListener('click', onClear);
-    root.append(clear);
-  }
 }
 
 function controlButton(label, ariaLabel, disabled, onClick) {

@@ -1,3 +1,5 @@
+import { svgIcon } from './icons.js';
+
 const STATES = ['map', 'peek', 'half', 'full'];
 
 export function createBottomSheet(content) {
@@ -10,17 +12,15 @@ export function createBottomSheet(content) {
   const handle = document.createElement('button');
   handle.className = 'sheet-handle';
   handle.type = 'button';
-  const grip = document.createElement('span');
-  grip.className = 'sheet-grip';
-  grip.setAttribute('aria-hidden', 'true');
+  const handleIcon = svgIcon('chevronUp', 'icon sheet-handle-icon');
   const handleLabel = document.createElement('span');
   handleLabel.className = 'sheet-handle-label';
-  handle.append(grip, handleLabel);
+  handle.append(handleIcon, handleLabel);
   handle.setAttribute('aria-controls', 'inspector-content');
   const showMap = document.createElement('button');
   showMap.className = 'sheet-map-button';
   showMap.type = 'button';
-  showMap.textContent = 'Map';
+  showMap.append(svgIcon('chevronDown'), document.createTextNode('Map'));
   showMap.setAttribute('aria-label', 'Show full map');
   const close = document.createElement('button');
   close.className = 'sheet-close';
@@ -33,15 +33,18 @@ export function createBottomSheet(content) {
 
   const mobileViewport = matchMedia('(max-width: 767px)');
   let startY;
+  let activePointerId;
   let dragged = false;
   let suppressHandleClick = false;
   let onClose = () => {};
+  const isHeaderAction = target => target instanceof Element && Boolean(target.closest('.sheet-map-button, .sheet-close'));
   handle.addEventListener('click', event => {
     if (suppressHandleClick) {
       event.preventDefault();
       suppressHandleClick = false;
       return;
     }
+    resetDrag();
     setState(aside.dataset.state === 'map' ? 'peek' : aside.dataset.state === 'full' ? 'peek' : 'full');
   });
   handle.addEventListener('keydown', event => {
@@ -57,61 +60,66 @@ export function createBottomSheet(content) {
   const beginDrag = clientY => {
     startY = clientY;
     dragged = false;
-    aside.classList.add('is-dragging');
   };
   const moveDrag = clientY => {
     if (startY == null) return;
     const delta = Math.max(-120, Math.min(120, clientY - startY));
-    if (Math.abs(delta) > 5) dragged = true;
-    aside.style.translate = `0 ${delta}px`;
+    if (!dragged && Math.abs(delta) > 5) {
+      dragged = true;
+      aside.classList.add('is-dragging');
+      if (activePointerId != null) sheetHeader.setPointerCapture?.(activePointerId);
+    }
+    if (dragged) aside.style.translate = `0 ${delta}px`;
+  };
+  const resetDrag = () => {
+    startY = undefined;
+    activePointerId = undefined;
+    aside.classList.remove('is-dragging');
+    aside.style.removeProperty('translate');
   };
   const finishDrag = clientY => {
     if (startY == null) return;
     const delta = clientY - startY;
-    startY = undefined;
-    aside.classList.remove('is-dragging');
-    aside.style.removeProperty('translate');
+    resetDrag();
     if (dragged) {
       suppressHandleClick = true;
       setTimeout(() => suppressHandleClick = false, 400);
     }
-    if (Math.abs(delta) > 36) setState(nextState(aside.dataset.state, delta < 0 ? 1 : -1));
+    if (Math.abs(delta) > 32) setState(nextState(aside.dataset.state, delta < 0 ? 1 : -1));
   };
   const cancelDrag = () => {
-    startY = undefined;
+    resetDrag();
     dragged = false;
-    aside.classList.remove('is-dragging');
-    aside.style.removeProperty('translate');
   };
-  handle.addEventListener('pointerdown', event => {
-    if (event.pointerType === 'touch') return;
+  sheetHeader.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch' || isHeaderAction(event.target)) return;
+    activePointerId = event.pointerId;
     beginDrag(event.clientY);
-    handle.setPointerCapture(event.pointerId);
   });
-  handle.addEventListener('pointermove', event => {
+  sheetHeader.addEventListener('pointermove', event => {
     if (event.pointerType === 'touch') return;
     moveDrag(event.clientY);
   });
-  handle.addEventListener('pointerup', event => {
+  sheetHeader.addEventListener('pointerup', event => {
     if (event.pointerType === 'touch') return;
     finishDrag(event.clientY);
   });
-  handle.addEventListener('pointercancel', event => {
+  sheetHeader.addEventListener('pointercancel', event => {
     if (event.pointerType !== 'touch') cancelDrag();
   });
-  handle.addEventListener('touchstart', event => {
-    if (event.touches.length === 1) beginDrag(event.touches[0].clientY);
+  sheetHeader.addEventListener('touchstart', event => {
+    if (event.touches.length === 1 && !isHeaderAction(event.target)) beginDrag(event.touches[0].clientY);
   }, { passive: true });
-  handle.addEventListener('touchmove', event => {
-    if (event.touches.length !== 1) return;
+  sheetHeader.addEventListener('touchmove', event => {
+    if (event.touches.length !== 1 || startY == null) return;
     event.preventDefault();
     moveDrag(event.touches[0].clientY);
   }, { passive: false });
-  handle.addEventListener('touchend', event => {
+  sheetHeader.addEventListener('touchend', event => {
     const touch = event.changedTouches[0];
     if (touch) finishDrag(touch.clientY);
   });
-  handle.addEventListener('touchcancel', cancelDrag);
+  sheetHeader.addEventListener('touchcancel', cancelDrag);
   showMap.addEventListener('click', () => setState('map'));
   close.addEventListener('click', () => onClose());
   aside.addEventListener('keydown', event => {
@@ -123,7 +131,8 @@ export function createBottomSheet(content) {
     const index = STATES.indexOf(aside.dataset.state);
     handle.setAttribute('aria-expanded', String(index > 0));
     handle.setAttribute('aria-label', aside.dataset.state === 'map' ? 'Show tree information' : aside.dataset.state === 'full' ? 'Show less tree information' : 'Show more tree information');
-    handleLabel.textContent = aside.dataset.state === 'map' ? 'Explore trees' : aside.dataset.state === 'full' ? 'Less detail' : 'More detail';
+    handleLabel.textContent = aside.dataset.state === 'map' ? 'Explore' : aside.dataset.state === 'full' ? 'Collapse' : 'Expand';
+    handle.dataset.direction = aside.dataset.state === 'full' ? 'down' : 'up';
     showMap.hidden = aside.dataset.state === 'map';
     syncContentAvailability();
   }
