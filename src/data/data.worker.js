@@ -61,7 +61,15 @@ function queryViewportFeatures(bounds, intentId = 'all', limit = 6509) {
 }
 
 function queryNearby(origin, radiusM = 800, intentId = 'all', limit = 12) {
-  const matches = queryRadius(spatialIndex, origin, radiusM, tree => matchesIntentFilter(tree, intentId));
+  const filter = tree => matchesIntentFilter(tree, intentId);
+  const matches = queryRadius(spatialIndex, origin, radiusM, filter);
+  if (matches.length === 0) {
+    const fallback = nearest(spatialIndex, origin, limit, filter);
+    return {
+      totalMatched: fallback.length,
+      items: fallback.map(({ tree, distance }) => ({ ...tree, distance: Math.round(distance) }))
+    };
+  }
   return {
     totalMatched: matches.length,
     items: matches

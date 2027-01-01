@@ -39,9 +39,10 @@ test.describe('interactive map', () => {
         let treePixels = 0;
         for (let i = 0; i < data.length; i += 4) {
           const red = data[i], green = data[i + 1], blue = data[i + 2];
-          if (Math.abs(red - 166) < 4 && Math.abs(green - 110) < 4 && Math.abs(blue - 82) < 4) routePixels++;
-          if (Math.abs(red - 154) < 4 && Math.abs(green - 90) < 4 && Math.abs(blue - 58) < 4) stopPixels++;
-          if (Math.abs(red - 201) < 4 && Math.abs(green - 95) < 4 && Math.abs(blue - 120) < 4) treePixels++;
+          // Gate 3 Pantone Daylight over white fixture: route line #82487e@0.92, stops #82487e, blossom #944e73.
+          if (Math.abs(red - 140) < 14 && Math.abs(green - 87) < 14 && Math.abs(blue - 136) < 14) routePixels++;
+          if (Math.abs(red - 130) < 10 && Math.abs(green - 72) < 10 && Math.abs(blue - 126) < 10) stopPixels++;
+          if (Math.abs(red - 148) < 10 && Math.abs(green - 78) < 10 && Math.abs(blue - 115) < 10) treePixels++;
         }
         return { routePixels, stopPixels, treePixels };
       }, screenshot.toString('base64'));

@@ -483,6 +483,11 @@
 .fatal-error { max-width: 560px; margin: 10vh auto; padding: 24px; }
 .user-location-marker { width: 20px; height: 20px; border: 3px solid var(--surface-raised); border-radius: 50%; background: var(--focus-ring); box-shadow: 0 0 0 2px var(--focus-ring); }
 
+@media (max-width: 360px) {
+  .btn-row-3 { grid-template-columns: 1.25fr .9fr 1fr; gap: 6px; }
+  .btn-row-3 .btn-primary, .btn-row-3 .btn-secondary { padding: 8px 6px; font-size: .8rem; line-height: 1.15; }
+}
+
 @media (max-width: 539px) {
   .city-place { display: none; }
   .pill-button span.label-long { display: none; }
@@ -494,6 +499,7 @@
 
 @media (max-width: 767px) {
   #map .maplibregl-ctrl-bottom-right { top: calc(max(8px, var(--inset-top)) + 58px); bottom: auto; }
+  .app-shell:has(.micro-guide:not([hidden])) #map .maplibregl-ctrl-bottom-right { top: calc(max(8px, var(--inset-top)) + 124px); }
 }
 
 @media (min-width: 540px) {
@@ -501,15 +507,16 @@
 }
 
 @media (min-width: 768px) {
-  .bottom-sheet { top: 12px; right: auto; bottom: 12px; left: 12px; width: 400px; max-height: none; border-radius: 20px; transform: none !important; transition: none; }
+  .bottom-sheet { top: 12px; right: auto; bottom: 88px; left: 12px; width: 400px; max-height: none; border-radius: 20px; transform: none !important; transition: none; }
   .sheet-header { grid-template-columns: 1fr auto; }
   .sheet-handle, .sheet-map-button { display: none; }
   .sheet-close { grid-column: 2; }
-  .toolbar { left: 424px; }
+  .toolbar { left: 424px; grid-template-columns: minmax(0, 1fr) auto; }
   .city-context { display: none; }
+  .inspector-content { padding-bottom: 20px; }
   .micro-guide { left: 424px; }
   .search ul { position: absolute; top: calc(100% + 6px); left: 0; right: 0; }
-  .map-actions-dock { z-index: 5; right: auto; bottom: 24px; left: 24px; width: 376px; flex-direction: column-reverse; align-items: stretch; }
+  .map-actions-dock { z-index: 5; right: auto; bottom: 16px; left: 12px; width: 400px; flex-direction: column-reverse; align-items: stretch; }
   .offline-notice { left: auto; bottom: 12px; max-width: 380px; }
   .sw-update-pill { left: auto; width: 360px; }
 }
@@ -517,7 +524,7 @@
 @media (min-width: 1024px) {
   .bottom-sheet { width: clamp(380px, 33vw, 420px); }
   .toolbar, .micro-guide { left: min(calc(33vw + 24px), 444px); }
-  .map-actions-dock { width: min(calc(33vw - 24px), 396px); }
+  .map-actions-dock { width: clamp(380px, 33vw, 420px); }
 }
 
 @media (max-height: 559px) and (max-width: 767px) {
