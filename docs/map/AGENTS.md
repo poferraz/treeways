@@ -7,12 +7,12 @@ A lightweight ICM System Map over Treeways (`feat/summer-pwa-retake`, anchored a
 | Path | Role |
 |---|---|
 | [CONTEXT.md](CONTEXT.md) | Map contract: walk protocol, `<8k` token budget, code-wins rule |
-| [objects/CONTEXT.md](objects/CONTEXT.md) | Object card clusters (durable modules, contracts, and data surfaces) |
+| [objects/CONTEXT.md](objects/CONTEXT.md) | Object card clusters (`01_`–`04_`, 12 verified cards) |
+| [processes/_index.md](processes/_index.md) | Verified runtime & verification flows (generated index) |
+| [effects/CONTEXT.md](effects/CONTEXT.md) | Angle 5 & 6 change-impact router ("if editing X, open Y") |
 | [_meta/schema.md](_meta/schema.md) | Closed card types, frontmatter fields, and required sections |
 | `_templates/` | Copyable starters (`object.md`, `process.md`) |
 | `_tools/` | Standard-library scripts: `index.py` and `links.py` |
-
-*(Process cards and `effects/CONTEXT.md` are added in Slice 2b.)*
 
 ## Universe table (live vs. leftover vs. ghost)
 
