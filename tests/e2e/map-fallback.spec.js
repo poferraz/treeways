@@ -18,6 +18,7 @@ test('keeps trees and reviewed trails usable when WebGL2 is unavailable', async 
   await expect(page.getByRole('heading', { name: 'Maples in Kitsilano' })).toBeVisible();
 
   await selectFirstSearchResult(page, 'apple');
-  await page.getByRole('button', { name: 'Add to route' }).click();
-  await expect(page.getByRole('button', { name: /Route · 1 stop/ })).toBeVisible();
+  await page.getByRole('button', { name: /Add .* to walk/i }).click();
+  await expect(page.getByRole('button', { name: /Walk · 6 stops/ })).toBeVisible();
+  await expect(page.locator('.provenance-band.is-unreviewed')).toContainText('Custom route · Not human reviewed');
 });

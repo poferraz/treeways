@@ -26,13 +26,13 @@ test('locates asynchronously, then uses the current map centre if permission is 
   const locate = page.getByRole('button', { name: 'Find trees near my location' });
   const marker = page.getByLabel('Your location', { exact: true });
   const firstTree = page.locator('#nearby-results li button').first();
-  await page.getByRole('button', { name: /Trees near me/ }).click();
+  await locate.click();
   await expect(locate).toHaveText('Recenter');
   await expect(marker).toBeInViewport();
   await expect(page.getByRole('heading', { name: 'Tree highlights near your location' })).toBeVisible();
-  await expect(firstTree).toContainText(/· 1\d\d\.\d km ·/);
+  await expect(firstTree).toContainText(/1\d\d\.\d km ·/);
   await firstTree.click();
-  await expect(page.getByText(/^1\d\d\.\d km from your location$/)).toBeVisible();
+  await expect(page.getByText(/1\d\d\.\d km .*from your location/)).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
 
   // Separate the map centre from the last location before testing the fallback.
@@ -49,7 +49,7 @@ test('locates asynchronously, then uses the current map centre if permission is 
   await expect(page.getByRole('heading', { name: 'Tree highlights near map centre' })).toBeVisible();
   await expect(firstTree).not.toHaveText(beforePan);
   await firstTree.click();
-  await expect(page.getByText(/km from map centre$/)).toBeVisible();
+  await expect(page.getByText(/km .*from map centre/)).toBeVisible();
 });
 
 test('keeps the nearby list available when the browser has no location API', async ({ page }) => {

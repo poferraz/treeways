@@ -1,26 +1,27 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const distDir = 'dist';
-const builtFiles = readdirSync(join(distDir, 'assets'));
+const builtAssets = readdirSync(join(distDir, 'assets'))
+  .filter(name => /\.(js|css)$/.test(name))
+  .sort()
+  .map(name => `assets/${name}`);
 
-function findWorkerAsset(prefix) {
-  const files = builtFiles.filter(name => name.startsWith(prefix) && name.endsWith('.js'));
-  if (files.length !== 1) throw new Error(`Expected one built worker matching ${prefix}*.js, found ${files.length}`);
-  return `assets/${files[0]}`;
-}
-
-// Keep the precache and its version tied to the same production files.
-const shellAssets = [
+const publicShellFiles = [
   'index.html',
   'manifest.webmanifest',
-  'assets/index.js',
-  'assets/index.css',
-  'assets/maplibre.js',
-  findWorkerAsset('data.worker-'),
-  findWorkerAsset('maplibre-gl-worker-')
-];
+  'icon.svg',
+  'icon-maskable.svg',
+  'icon-192.png',
+  'icon-512.png',
+  'icon-192-maskable.png',
+  'icon-512-maskable.png',
+  'apple-touch-icon.png'
+].filter(file => existsSync(join(distDir, file)));
+
+// Keep the precache and its version tied to the exact production files, including lazy chunks.
+const shellAssets = [...publicShellFiles, ...builtAssets];
 
 const hash = createHash('sha256');
 for (const asset of shellAssets) {
@@ -38,4 +39,4 @@ const shellUrls = ['/', ...shellAssets.map(asset => `/${asset}`)];
 const sw = template.replace('{{SW_VERSION}}', version).replace(shellPlaceholder, JSON.stringify(shellUrls));
 if (sw.includes('{{')) throw new Error('Unresolved placeholders remain in dist/sw.js');
 writeFileSync(swPath, sw);
-console.log(`Injected service-worker version: ${version}`);
+console.log(`Injected service-worker version: ${version} (${shellUrls.length} shell entries)`);

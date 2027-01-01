@@ -4,307 +4,470 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/app-shell.css';
 import { createStore } from './core/store.js';
-import { actions } from './core/actions.js';
 import { loadCityManifest } from './data/city-loader.js';
 import { DataWorkerClient } from './data/worker-client.js';
-import { distanceMeters } from './data/spatial-index.js';
-import { isFloweringFamily, isFruitFamily, selectCategoryBalancedTrees } from './domain/tree-categories.js';
 import { VANCOUVER_CENTER } from './domain/location.js';
-import { toFeature } from './domain/tree.js';
 import { MapController } from './map/map-controller.js';
 import { createAppShell } from './ui/app-shell.js';
 import { createSearch } from './ui/search.js';
-import { createFilters } from './ui/filters.js';
-import { renderNearbyInspector, renderSourceInfo, renderTreeInspector, seasonalState } from './ui/tree-inspector.js';
+import { renderNearbyInspector } from './ui/tree-inspector.js';
 import { titleCase } from './ui/format.js';
-import { addRouteStop, moveRouteStop, renderRouteBuilder } from './ui/route-builder.js';
-import { routeSummary } from './ui/route-summary.js';
-import { getLocation } from './services/geolocation.js';
 import { createStatusRegion } from './ui/status-region.js';
-import { createConnectivity } from './services/connectivity.js';
-import { classifyGiant } from './domain/giant.js';
-import { orderedClusterStops } from './domain/trails.js';
+import { createWebPlatformAdapter } from './services/platform.js';
+import { svgIcon } from './ui/icons.js';
 
-const initialState = {
+const platform = createWebPlatformAdapter();
+const MICRO_KEY = 'treeways:micro-guide-dismissed';
+const STATE_KEY = 'treeways:reload-state';
+
+const store = createStore({
   city: null,
   dataStatus: 'loading',
   selectedTreeId: null,
   filters: { kind: 'all' },
   sheet: 'peek',
   location: null,
-  theme: localStorage.getItem('theme') ?? 'daylight',
-  route: { stops: [], version: 0, status: 'idle', geometry: null, distance: null, duration: null },
+  theme: platform.getPref('theme', 'daylight'),
+  route: { stops: [], version: 0 },
   error: null
-};
+});
 
-const store = createStore(initialState);
 const worker = new DataWorkerClient();
-let map;
-let shell;
-let status;
-let filters;
-let manifest;
-let allTrees = [];
-let highlightTrees = [];
-let visibleTrees = [];
-let selectedTree = null;
+let map, shell, status, manifest;
 let trails = [];
-let trailExperience;
+let totalCount = 0;
 let activeView = 'nearby';
-let fullInventoryLoaded = false;
-let inventoryLoad;
+let activeIntent = 'all';
 let inventoryMode = 'highlights';
+let fullInventoryLoaded = false;
+let inventoryLoad = null;
+let selectedTreeId = null;
+let activeWalkPlan = null;
+let isCustomizingWalk = false;
+let treeReadCount = 0;
+let nearbySeq = 0;
+
+// Lazy module caches
+let fieldGuideMod, walkPanelMod, walkDomainMod, trailMod, a2hsMod;
+const loadFieldGuide = () => (fieldGuideMod ??= import('./ui/field-guide-panel.js'));
+const loadWalkPanel = () => (walkPanelMod ??= import('./ui/walk-panel.js'));
+const loadWalkDomain = () => (walkDomainMod ??= import('./domain/walk-plan.js'));
+const loadTrailUi = () => (trailMod ??= import('./ui/trail-browser.js'));
+const loadA2hsUi = () => (a2hsMod ??= import('./ui/a2hs-coach.js'));
 
 async function start() {
   shell = createAppShell();
   document.body.replaceChildren(shell.app);
-  document.documentElement.dataset.theme = store.getState().theme;
+  const theme = store.getState().theme;
+  applyTheme(theme);
   status = createStatusRegion();
   shell.app.append(status.element);
-  shell.inspector.innerHTML = loadingMarkup();
-  wireConnectivity();
+  shell.inspector.innerHTML = '<section class="loading-state" role="status"><p class="section-label">Treeways · Vancouver</p><h1>Loading canopy</h1><div class="loading-line"></div><div class="loading-line short"></div></section>';
+
+  const online = platform.watchConnectivity(isOnline => {
+    shell.offlineNotice.hidden = isOnline;
+    shell.offlineNotice.textContent = isOnline ? '' : 'You are offline. Showing saved tree data.';
+    if (!isOnline) status.announce('You are offline. Showing saved tree data.');
+  });
+  shell.offlineNotice.hidden = online.isOnline();
+  shell.offlineNotice.textContent = online.isOnline() ? '' : 'You are offline. Showing saved tree data.';
+
+  platform.installCoach.init();
+  if (platform.getDisplayMode() === 'standalone') {
+    shell.a2hsMenuBtn.hidden = true;
+    void platform.requestPersistentStorage();
+  }
+  platform.swUpdates.onUpdateWaiting(() => { shell.swUpdatePill.hidden = false; });
+  shell.swReloadBtn.addEventListener('click', () => {
+    try { sessionStorage.setItem(STATE_KEY, JSON.stringify({ selectedTreeId, activeIntent, center: map?.getCenter?.() ?? null })); } catch {}
+    platform.swUpdates.applyWaitingUpdate();
+  });
 
   manifest = await loadCityManifest('vancouver');
   const initialPack = await worker.loadCity(manifest.data.highlightsPack);
-  store.dispatch({ type: 'CITY_LOADED', city: manifest });
-  highlightTrees = await worker.queryBounds(manifest.bounds);
-  allTrees = highlightTrees;
-  visibleTrees = highlightTrees;
+  totalCount = initialPack.count;
   trails = initialPack.trails ?? [];
+  store.dispatch({ type: 'CITY_LOADED', city: manifest });
 
   try {
     map = new MapController(shell.map, {
-      onSelect: id => selectTree(id),
-      onMove: () => activeView === 'nearby' && renderNearby()
+      theme,
+      onSelect: id => void selectTree(id),
+      onStopSelect: stopId => void handleMapStopSelect(stopId),
+      onMove: () => { if (activeView === 'nearby') void renderNearby(); }
     });
   } catch (error) {
     if (!(error instanceof GPUInitializationError)) throw error;
     shell.map.hidden = true;
-    shell.sheet.element.querySelector('.sheet-map-button').remove();
+    shell.sheet.element.querySelector('.sheet-map-button')?.remove();
     const notice = document.createElement('p');
     notice.className = 'map-unavailable-notice';
     notice.textContent = 'The map needs WebGL2, which is unavailable in this browser. You can still search trees and browse trails.';
     shell.inspector.before(notice);
     shell.sheet.setState('full');
   }
-  map?.setTrees(allTrees.map(toFeature));
+
+  await refreshMapSlice();
   updateInventoryToggle();
 
   const search = createSearch({
-    search: async query => {
-      await ensureFullInventory();
-      return worker.search(query, 12);
-    },
-    onSelect: tree => selectTree(tree.id, tree)
+    search: query => worker.search(query, 12),
+    onSelect: tree => void selectTree(tree.id)
   });
-  filters = createFilters({ onChange: applyFilter });
   shell.searchSlot.append(search);
-  shell.actionsSlot.append(filters.element, createLocationButton(), createThemeButton());
+  shell.actionsSlot.append(createLocationButton(), shell.overflowBtn);
+
+  shell.themeMenuBtn.addEventListener('click', () => {
+    closeOverflow();
+    const next = document.documentElement.dataset.theme === 'dusk' ? 'daylight' : 'dusk';
+    applyTheme(next);
+    platform.setPref('theme', next);
+  });
+  shell.a2hsMenuBtn.addEventListener('click', () => { closeOverflow(); void openA2hsCoach(); });
+  shell.sourcesMenuBtn.addEventListener('click', async () => {
+    closeOverflow();
+    activeView = 'sources';
+    shell.sheet.setState('full');
+    const mod = await loadFieldGuide();
+    mod.renderSourceInfo(shell.inspector, manifest, () => { shell.sheet.setState('peek'); void renderNearby(); });
+  });
+
+  if (!platform.getPref(MICRO_KEY, '')) {
+    shell.microGuide.hidden = false;
+    shell.microClose.addEventListener('click', dismissMicroGuide);
+  }
+
   shell.map.addEventListener('pointerdown', () => {
     if (matchMedia('(max-width: 767px)').matches) shell.sheet.setState('map');
   }, { passive: true });
-  shell.inventoryToggle.addEventListener('click', toggleInventoryMode);
+  shell.inventoryToggle.addEventListener('click', () => void toggleInventoryMode());
   shell.sheet.onClose(clearSelection);
-  shell.routeCapsule.addEventListener('click', showRouteBuilder);
-  renderNearby();
+  shell.routeCapsule.addEventListener('click', () => void openActiveWalk());
+
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STATE_KEY) || 'null');
+    if (saved) {
+      sessionStorage.removeItem(STATE_KEY);
+      if (saved.activeIntent) activeIntent = saved.activeIntent;
+      if (saved.selectedTreeId) await selectTree(saved.selectedTreeId);
+    }
+  } catch {}
+
+  if (activeView === 'nearby') await renderNearby();
   updateRouteCapsule();
-  status.announce(`${highlightTrees.length} tree highlights loaded for Vancouver. The complete public inventory is available on request.`);
+  status.announce(`${totalCount} tree highlights loaded for Vancouver. Filter and search run offline on this pack.`);
 }
 
-function wireConnectivity() {
-  const update = online => {
-    shell.offlineNotice.hidden = online;
-    shell.offlineNotice.textContent = online ? '' : 'You are offline. Showing saved tree data.';
-    if (!online) status.announce('You are offline. Showing saved tree data.');
-  };
-  createConnectivity(update);
-  update(navigator.onLine);
+function dismissMicroGuide() {
+  shell.microGuide.hidden = true;
+  platform.setPref(MICRO_KEY, '1');
+}
+
+function closeOverflow() {
+  shell.overflowMenu.hidden = true;
+  shell.overflowBtn.setAttribute('aria-expanded', 'false');
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  platform.setSystemThemeColor(theme);
+  map?.setTheme(theme);
+  if (shell?.themeMenuBtn) {
+    shell.themeMenuBtn.textContent = theme === 'dusk' ? 'Use daylight theme' : 'Use dusk theme';
+  }
 }
 
 function createLocationButton() {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'icon-button';
-  button.textContent = 'Near me';
+  button.className = 'pill-button';
+  const label = document.createElement('span');
+  label.className = 'label-long';
+  label.textContent = 'Near me';
+  button.append(svgIcon('locate'), label);
   button.setAttribute('aria-label', 'Find trees near my location');
   button.addEventListener('click', async () => {
     button.disabled = true;
-    button.textContent = 'Locating';
     status.announce('Requesting your location to sort nearby trees.');
-    const location = await getLocation().catch(() => null);
+    const location = await platform.getLocation().catch(() => null);
     button.disabled = false;
     store.dispatch({ type: 'SET_LOCATION', location });
     map?.setLocation(location);
     if (location) {
-      button.textContent = 'Recenter';
+      label.textContent = 'Recenter';
       status.announce('Location found. Nearby trees are now sorted from your position.');
-      if (activeView === 'nearby') renderNearby();
-      else clearSelection();
     } else {
-      button.textContent = 'Near me';
+      label.textContent = 'Near me';
       status.announce('Location is unavailable. Trees remain sorted from the map centre.');
-      if (activeView === 'nearby') renderNearby();
-      if (activeView === 'tree') renderSelectedTree();
     }
+    if (activeView === 'nearby') await renderNearby();
+    else if (activeView === 'tree' && selectedTreeId) await selectTree(selectedTreeId, true);
+    else if (activeView === 'walk' && activeWalkPlan) await renderActiveWalk();
   });
   return button;
 }
 
-function createThemeButton() {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'icon-button theme-button';
-  const updateLabel = () => {
-    const dusk = document.documentElement.dataset.theme === 'dusk';
-    button.textContent = dusk ? 'Daylight' : 'Dusk';
-    button.setAttribute('aria-label', dusk ? 'Use daylight theme' : 'Use dusk theme');
-  };
-  button.addEventListener('click', () => {
-    const value = document.documentElement.dataset.theme === 'dusk' ? 'daylight' : 'dusk';
-    document.documentElement.dataset.theme = value;
-    localStorage.setItem('theme', value);
-    updateLabel();
+function currentOrigin() {
+  return store.getState().location ?? map?.getCenter?.() ?? VANCOUVER_CENTER;
+}
+
+function distanceOriginLabel() {
+  return store.getState().location ? 'your location' : 'map centre';
+}
+
+async function refreshMapSlice() {
+  if (!manifest) return;
+  const slice = await worker.queryViewportFeatures(manifest.bounds, activeIntent, inventoryMode === 'all' ? 12000 : 6509);
+  map?.setTrees(slice.features);
+  return slice.totalMatched;
+}
+
+async function applyIntent(intentId) {
+  activeIntent = intentId;
+  store.dispatch({ type: 'SET_FILTERS', filters: { kind: intentId } });
+  const matched = await refreshMapSlice();
+  if (activeView === 'nearby') await renderNearby();
+  status.announce(`${matched ?? totalCount} tree records visible. ${intentId === 'all' ? 'Filters cleared.' : 'Filters applied.'}`);
+}
+
+async function renderNearby() {
+  const seq = ++nearbySeq;
+  activeView = 'nearby';
+  const origin = currentOrigin();
+  const res = await worker.queryNearby(origin, 2000, activeIntent, 8);
+  if (seq !== nearbySeq || activeView !== 'nearby') return;
+  renderNearbyInspector(shell.inspector, res.items, {
+    total: res.totalMatched || totalCount,
+    activeIntent,
+    distanceOrigin: distanceOriginLabel(),
+    highlightMode: inventoryMode === 'highlights',
+    onSelect: tree => void selectTree(tree.id),
+    onTrails: trails.length ? () => void showTrails() : null,
+    onIntentChange: id => void applyIntent(id),
+    onQuickWalk: minutes => void startQuickWalk(minutes)
   });
-  updateLabel();
-  return button;
 }
 
-async function applyFilter(kind) {
-  await setInventoryMode('all');
-  store.dispatch(actions.setFilters({ kind }));
-  visibleTrees = allTrees.filter(tree => matchesFilter(tree, kind));
-  map?.setTrees(visibleTrees.map(toFeature));
-  filters.setCount(visibleTrees.length);
-  if (selectedTree && !visibleTrees.some(tree => tree.id === selectedTree.id)) clearSelection();
-  if (activeView === 'nearby') renderNearby();
-  status.announce(`${visibleTrees.length} tree records visible. ${kind === 'all' ? 'Filters cleared.' : 'Filters applied.'}`);
-}
-
-function matchesFilter(tree, kind, date = new Date()) {
-  if (kind === 'fruit-families') return isFruitFamily(tree);
-  if (kind === 'flowering-families') return isFloweringFamily(tree);
-  if (kind === 'giants') return classifyGiant(tree).isGiant;
-  if (kind === 'big-trunks') return Number(tree.diameterCm) >= 100;
-  return true;
-}
-
-async function selectTree(id, tree) {
-  selectedTree = tree ?? await worker.getTree(id);
-  if (!selectedTree) return;
+async function selectTree(id, preserveSheet = false) {
+  const origin = currentOrigin();
+  const ctx = await worker.getTreeContext(id, origin);
+  if (!ctx?.tree) return;
+  selectedTreeId = String(ctx.tree.id);
   activeView = 'tree';
-  store.dispatch(actions.selectTree(id));
-  map?.select(id);
+  store.dispatch({ type: 'SELECT_TREE', id: selectedTreeId });
+  map?.select(selectedTreeId);
   shell.sheet.setSelectionActive(true);
-  shell.sheet.setState('full');
-  renderSelectedTree();
-  const seasonal = seasonalState(selectedTree);
-  status.announce(`${titleCase(selectedTree.commonName)} selected. ${seasonal.label}.`);
-}
-
-function renderSelectedTree() {
-  const routeStopIndex = store.getState().route.stops.findIndex(stop => stop.id === selectedTree?.id) + 1;
-  renderTreeInspector(shell.inspector, withDistance(selectedTree), {
+  if (!preserveSheet) shell.sheet.setState('full');
+  const mod = await loadFieldGuide();
+  const routeStopIndex = (activeWalkPlan?.stops?.findIndex(s => s.id === selectedTreeId || s.memberTreeIds?.includes(selectedTreeId)) ?? -1) + 1;
+  mod.renderFieldGuidePanel(shell.inspector, {
+    ...ctx,
     distanceOrigin: distanceOriginLabel(),
     routeStopIndex,
-    onRoute: tree => updateRoute(addRouteStop(store.getState().route.stops, tree))
+    hasUnreviewedWalk: Boolean(activeWalkPlan && activeWalkPlan.origin !== 'reviewed')
+  }, {
+    onStartLoopHere: tree => void startQuickWalk(15, { latitude: tree.latitude, longitude: tree.longitude }),
+    onAddToWalk: tree => void addTreeToWalk(tree),
+    onSelectTree: nextId => void selectTree(nextId),
+    onOpenTrail: trailId => {
+      const trail = trails.find(t => String(t.id) === String(trailId));
+      if (trail) void showTrail(trail);
+    }
   });
+  status.announce(`${titleCase(ctx.tree.commonName)} selected.`);
+  treeReadCount += 1;
+  if (!preserveSheet && treeReadCount === 3) maybeShowA2hs();
+}
+
+async function startQuickWalk(durationMinutes = 15, anchorOrigin = null) {
+  dismissMicroGuide();
+  const origin = anchorOrigin ?? currentOrigin();
+  const plan = await worker.generateWalk(origin, { durationMinutes, intentId: activeIntent, direction: 'cw' });
+  if (!plan) {
+    status.announce('No trees found near this area for a walk loop. Try another mood or pan the map.');
+    return;
+  }
+  activeWalkPlan = plan;
+  isCustomizingWalk = false;
+  shell.map.dataset.view = 'trail';
+  map?.showWalkPlan(plan);
+  updateRouteCapsule();
+  await renderActiveWalk();
+  status.announce(`${plan.title}: ${plan.stops.length} stops ready. Auto-suggested loop, not human reviewed.`);
+  if (platform.installCoach.recordValueMilestone() === 1) maybeShowA2hs();
+}
+
+async function addTreeToWalk(tree) {
+  const wd = await loadWalkDomain();
+  if (!activeWalkPlan) {
+    activeWalkPlan = wd.fromCustomStops([tree], { title: 'Your custom walk' });
+  } else {
+    activeWalkPlan = wd.appendPlanStop(activeWalkPlan, tree);
+  }
+  isCustomizingWalk = true;
+  map?.showWalkPlan(activeWalkPlan);
+  updateRouteCapsule();
+  await renderActiveWalk();
+  status.announce(`Stop ${activeWalkPlan.stops.length} added: ${titleCase(tree.commonName)}.`);
+  if (activeWalkPlan.stops.length === 2) maybeShowA2hs();
+}
+
+async function openActiveWalk() {
+  if (!activeWalkPlan) return;
+  await renderActiveWalk();
+}
+
+async function renderActiveWalk() {
+  if (!activeWalkPlan) return;
+  activeView = 'walk';
+  shell.sheet.setSelectionActive(true);
+  shell.sheet.setState('half');
+  const [panelMod, wd] = await Promise.all([loadWalkPanel(), loadWalkDomain()]);
+  panelMod.renderWalkPanel(shell.inspector, activeWalkPlan, {
+    origin: store.getState().location,
+    isCustomizing: isCustomizingWalk,
+    onBack: clearSelection,
+    onFlip: async () => {
+      activeWalkPlan = wd.flipGeneratedLoopDirection(activeWalkPlan);
+      map?.showWalkPlan(activeWalkPlan);
+      await renderActiveWalk();
+    },
+    onCustomize: async () => {
+      activeWalkPlan = wd.forkAsCustomPlan(activeWalkPlan);
+      isCustomizingWalk = true;
+      map?.showWalkPlan(activeWalkPlan);
+      updateRouteCapsule();
+      await renderActiveWalk();
+      status.announce('Custom copy created. Human-reviewed badge removed.');
+    },
+    onSelectStop: stop => {
+      const id = stop.anchor?.treeId ?? stop.memberTreeIds?.[0] ?? stop.id;
+      if (id) void selectTree(id);
+    },
+    onMove: async (index, dir) => {
+      activeWalkPlan = wd.reorderPlanStop(activeWalkPlan, index, index + dir);
+      map?.showWalkPlan(activeWalkPlan);
+      await renderActiveWalk();
+    },
+    onRemove: async index => {
+      activeWalkPlan = wd.removePlanStop(activeWalkPlan, index);
+      if (!activeWalkPlan.stops.length) { clearWalk(); return; }
+      map?.showWalkPlan(activeWalkPlan);
+      updateRouteCapsule();
+      await renderActiveWalk();
+    },
+    onClear: clearWalk
+  });
+}
+
+function clearWalk() {
+  activeWalkPlan = null;
+  isCustomizingWalk = false;
+  updateRouteCapsule();
+  clearSelection();
 }
 
 function clearSelection() {
-  selectedTree = null;
+  selectedTreeId = null;
   activeView = 'nearby';
-  store.dispatch(actions.selectTree(null));
-  restoreMapOverview();
+  store.dispatch({ type: 'SELECT_TREE', id: null });
+  shell.map.dataset.view = 'overview';
+  map?.select(null);
+  if (!activeWalkPlan) map?.setRoute(null);
   shell.sheet.setSelectionActive(false);
   shell.sheet.setState('peek');
-  renderNearby();
+  void renderNearby();
 }
 
-function renderNearby() {
-  activeView = 'nearby';
-  const ranked = visibleTrees.map(withDistance).sort((a, b) => a.distance - b.distance);
-  const nearby = inventoryMode === 'highlights' ? selectCategoryBalancedTrees(ranked) : ranked.slice(0, 8);
-  renderNearbyInspector(shell.inspector, nearby, {
-    distanceOrigin: distanceOriginLabel(),
-    total: visibleTrees.length,
-    highlightMode: inventoryMode === 'highlights',
-    onSelect: tree => selectTree(tree.id, tree),
-    onTrails: trails.length ? showTrails : null,
-    onLocate: () => shell.actionsSlot.querySelector('[aria-label="Find trees near my location"]').click(),
-    onSources: () => {
-      activeView = 'sources';
-      shell.sheet.setState('full');
-      renderSourceInfo(shell.inspector, manifest, renderNearby);
-    }
-  });
-  filters?.setCount(visibleTrees.length);
+async function handleMapStopSelect(stopId) {
+  const stop = activeWalkPlan?.stops?.find(s => String(s.id) === String(stopId));
+  const id = stop?.anchor?.treeId ?? stop?.memberTreeIds?.[0] ?? stopId;
+  if (id) await selectTree(id);
 }
 
 async function showTrails() {
-  const experience = await loadTrailExperience();
+  const mod = await loadTrailUi();
   if (!trails.length) return;
   activeView = 'trails';
-  selectedTree = null;
-  restoreMapOverview();
+  selectedTreeId = null;
   shell.sheet.setSelectionActive(false);
   shell.sheet.setState('full');
-  experience.renderTrailCatalogue(shell.inspector, trails, {
-    onBack: () => {
-      restoreMapOverview();
-      shell.sheet.setState('peek');
-      renderNearby();
-    },
-    onSelect: showTrail
+  mod.renderTrailCatalogue(shell.inspector, trails, {
+    onBack: clearSelection,
+    onSelect: trail => void showTrail(trail)
   });
   status.announce(`${trails.length} Treeways trail previews available.`);
 }
 
-function showTrail(trail) {
+async function showTrail(trail) {
+  const [mod, wd] = await Promise.all([loadTrailUi(), loadWalkDomain()]);
   activeView = 'trail';
+  activeWalkPlan = wd.fromReviewedTrail(trail);
+  isCustomizingWalk = false;
   shell.map.dataset.view = 'trail';
-  const trailTreeIds = new Set(trail.clusterStops.flatMap(stop => stop.memberTreeIds));
-  const sourceTrees = inventoryMode === 'all' ? allTrees : highlightTrees;
-  map?.setTrees(sourceTrees.filter(tree => trailTreeIds.has(tree.id)).map(toFeature));
-  map?.showTrail(trail.route.geometry, orderedClusterStops(trail).filter((stop, index, stops) => index === 0 || stop.id !== stops[0].id));
+  map?.showWalkPlan(activeWalkPlan);
+  updateRouteCapsule();
   shell.sheet.setState('half');
-  trailExperience.renderTrailDetail(shell.inspector, trail, { onBack: showTrails });
+  mod.renderTrailDetail(shell.inspector, trail, {
+    onBack: () => void showTrails(),
+    onStopSelect: stop => {
+      const id = stop?.anchor?.treeId ?? stop?.memberTreeIds?.[0];
+      if (id) void selectTree(id);
+    },
+    onCustomize: async () => {
+      activeWalkPlan = wd.forkAsCustomPlan(activeWalkPlan);
+      isCustomizingWalk = true;
+      map?.showWalkPlan(activeWalkPlan);
+      updateRouteCapsule();
+      await renderActiveWalk();
+    }
+  });
   status.announce(`${trail.name} selected. ${trail.clusterStops.length} tree-rich area stops.`);
 }
 
-function restoreMapOverview() {
-  shell.map.dataset.view = 'overview';
-  map?.select(null);
-  map?.setRoute(null);
-  map?.setTrees(visibleTrees.map(toFeature));
+function maybeShowA2hs() {
+  if (platform.getDisplayMode() === 'standalone') return;
+  if (platform.installCoach.isDismissed()) return;
+  if (!platform.isIosSafari() && !platform.installCoach.canPrompt()) return;
+  void openA2hsCoach();
 }
 
-async function loadTrailExperience() {
-  if (!trailExperience) {
-    trailExperience = await import('./ui/trail-browser.js');
-  }
-  return trailExperience;
+async function openA2hsCoach() {
+  const mod = await loadA2hsUi();
+  activeView = 'a2hs';
+  shell.sheet.setSelectionActive(true);
+  shell.sheet.setState('half');
+  mod.renderA2hsCoach(shell.inspector, {
+    isIosSafari: platform.isIosSafari(),
+    canPromptInstall: platform.installCoach.canPrompt(),
+    onInstall: async () => {
+      await platform.installCoach.promptInstall();
+      clearSelection();
+    },
+    onDismiss: () => { platform.installCoach.dismissForDays(14); clearSelection(); },
+    onDone: () => { platform.installCoach.dismissForDays(14); clearSelection(); }
+  });
 }
 
 async function toggleInventoryMode() {
   const nextMode = inventoryMode === 'highlights' ? 'all' : 'highlights';
   try {
-    await setInventoryMode(nextMode);
-    status.announce(nextMode === 'all' ? `${allTrees.length} public-tree records are now shown.` : `${highlightTrees.length} tree highlights are now shown.`);
-  } catch (error) {
-    console.error('Complete inventory load failed:', error);
+    if (nextMode === 'all') {
+      await ensureFullInventory();
+    } else if (fullInventoryLoaded) {
+      const pack = await worker.loadCity(manifest.data.highlightsPack);
+      totalCount = pack.count;
+      trails = pack.trails ?? [];
+      fullInventoryLoaded = false;
+    }
+    inventoryMode = nextMode;
+    await refreshMapSlice();
+    updateInventoryToggle();
+    if (activeView === 'nearby') await renderNearby();
+    status.announce(nextMode === 'all' ? `${totalCount} public-tree records are now shown.` : `${totalCount} tree highlights are now shown.`);
+  } catch {
     status.announce(navigator.onLine ? 'The complete public-tree inventory could not be loaded.' : 'Connect to load the complete public-tree inventory.');
   }
-}
-
-async function setInventoryMode(mode) {
-  if (mode === 'all') await ensureFullInventory();
-  inventoryMode = mode;
-  const sourceTrees = mode === 'all' ? allTrees : highlightTrees;
-  visibleTrees = sourceTrees.filter(tree => matchesFilter(tree, store.getState().filters.kind));
-  map?.setTrees(visibleTrees.map(toFeature));
-  updateInventoryToggle();
-  filters?.setCount(visibleTrees.length);
-  if (activeView === 'nearby') renderNearby();
 }
 
 async function ensureFullInventory() {
@@ -312,16 +475,14 @@ async function ensureFullInventory() {
   if (inventoryLoad) return inventoryLoad;
   shell.inventoryToggle.disabled = true;
   shell.inventoryToggle.setAttribute('aria-busy', 'true');
-  updateInventoryToggle({ loading: true });
+  updateInventoryToggle(true);
   inventoryLoad = (async () => {
-    const completePack = await worker.loadCity(manifest.data.pack);
-    allTrees = await worker.queryBounds(manifest.bounds);
-    trails = completePack.trails ?? [];
+    const pack = await worker.loadCity(manifest.data.pack);
+    totalCount = pack.count;
+    trails = pack.trails ?? [];
     fullInventoryLoaded = true;
   })();
-  try {
-    await inventoryLoad;
-  } finally {
+  try { await inventoryLoad; } finally {
     inventoryLoad = null;
     shell.inventoryToggle.disabled = false;
     shell.inventoryToggle.removeAttribute('aria-busy');
@@ -329,95 +490,37 @@ async function ensureFullInventory() {
   }
 }
 
-function updateInventoryToggle({ loading = false } = {}) {
+function updateInventoryToggle(loading = false) {
   const enabled = inventoryMode === 'all';
   shell.inventoryToggle.setAttribute('aria-checked', String(enabled));
-  const inventoryStatus = shell.inventoryToggle.querySelector('.inventory-toggle-status');
-  if (loading) {
-    inventoryStatus.textContent = 'Loading complete inventory';
-    return;
-  }
-  const count = enabled ? allTrees.length : highlightTrees.length;
-  inventoryStatus.textContent = enabled
-    ? `${formatCount(count)} records shown`
-    : `${formatCount(count)} highlights shown`;
-}
-
-function formatCount(value) {
-  return new Intl.NumberFormat('en-CA').format(value);
-}
-
-function distanceOriginLabel() {
-  return store.getState().location ? 'your location' : 'map centre';
-}
-
-function withDistance(tree) {
-  const origin = store.getState().location ?? map?.getCenter() ?? VANCOUVER_CENTER;
-  return { ...tree, distance: distanceMeters(origin, tree) };
-}
-
-function showRouteBuilder() {
-  activeView = 'route';
-  shell.sheet.setSelectionActive(false);
-  shell.sheet.setState('half');
-  const render = () => renderRouteBuilder(shell.inspector, store.getState().route, {
-    onBack: () => selectedTree ? (activeView = 'tree', shell.sheet.setSelectionActive(true), renderSelectedTree()) : renderNearby(),
-    onMove: (index, direction) => updateRoute(moveRouteStop(store.getState().route.stops, index, direction)),
-    onRemove: index => updateRoute(store.getState().route.stops.filter((_, itemIndex) => itemIndex !== index)),
-    onClear: () => updateRoute([])
-  });
-  render();
-}
-
-function updateRoute(stops) {
-  store.dispatch(actions.setRouteStops(stops));
-  store.dispatch(actions.setRoute({ ...store.getState().route, status: 'idle', geometry: null, distance: null, duration: null }));
-  map?.setRoute(null);
-  updateRouteCapsule();
-  if (activeView === 'route') showRouteBuilder();
-  else if (selectedTree) renderSelectedTree();
-  if (stops.length === 1) status.announce(`Stop 1 added: ${titleCase(stops[0].commonName)}.`);
-  if (stops.length > 1) status.announce(`${stops.length} ordered stops are ready to open in walking directions.`);
+  const statusEl = shell.inventoryToggle.querySelector('.inventory-toggle-status');
+  if (!statusEl) return;
+  if (loading) { statusEl.textContent = 'Loading complete inventory'; return; }
+  const count = new Intl.NumberFormat('en-CA').format(totalCount);
+  statusEl.textContent = enabled ? `${count} records shown` : `${count} highlights shown`;
 }
 
 function updateRouteCapsule() {
-  const route = store.getState().route;
-  shell.routeCapsule.hidden = route.stops.length === 0;
-  shell.routeCapsule.textContent = route.stops.length ? `Route · ${routeSummary(route)}` : '';
-}
-
-function loadingMarkup() {
-  return '<section class="loading-state" role="status"><p class="wordmark">Treeways</p><p class="section-label">Vancouver field guide</p><h1>Loading the city canopy</h1><div class="loading-line"></div><div class="loading-line short"></div><p>Preparing public tree records and neighbourhood trails.</p></section>';
+  if (!activeWalkPlan?.stops?.length) { shell.routeCapsule.hidden = true; return; }
+  const n = activeWalkPlan.stops.length;
+  shell.routeCapsule.hidden = false;
+  shell.routeCapsule.textContent = `Walk · ${n} ${n === 1 ? 'stop' : 'stops'}`;
 }
 
 start().catch(error => {
-  // Surface the worker error message when we have it so users (and CI traces)
-  // can tell what actually went wrong instead of a generic failure, safely without XSS.
   const main = document.createElement('main');
   main.className = 'fatal-error';
-
   const h1 = document.createElement('h1');
   h1.textContent = 'The tree map could not start';
-
   const p = document.createElement('p');
-  const detail = error?.message ? `: ${error.message}` : '';
-  p.textContent = navigator.onLine
-    ? `Tree data or the map could not be loaded${detail}.`
-    : 'You are offline. Connect once to save the tree map for offline use.';
-
+  p.textContent = navigator.onLine ? `Tree data or the map could not be loaded${error?.message ? `: ${error.message}` : ''}.` : 'You are offline. Connect once to save the tree map for offline use.';
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.textContent = 'Try again';
   btn.onclick = () => location.reload();
-
   main.append(h1, p, btn);
-  if (typeof document.body.replaceChildren === 'function') {
-    document.body.replaceChildren(main);
-  } else {
-    document.body.innerHTML = '';
-    document.body.appendChild(main);
-  }
+  document.body.replaceChildren(main);
   console.error(error);
 });
 
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
+if ('serviceWorker' in navigator) addEventListener('load', () => { void platform.swUpdates.register('/sw.js'); });

@@ -23,7 +23,7 @@ export function validateTreePack(pack) {
     validateMeasurement(diameterCm, 'diameterCm', 500);
     validateMeasurement(canopySpreadM, 'canopySpreadM', 150);
     const canopyProvenance = treeMeasurements[String(id)]?.canopy;
-    return normalizeTree({ id, latitude, longitude, commonName: species.commonName, genus: species.genus, species: species.species, heightM, diameterCm, canopySpreadM, canopyProvenance, edibility: species.edibility, bloom: species.bloom, harvest: species.harvest, address, source: { label: 'City of Vancouver Open Data', id: sourceId }, curated: false });
+    return normalizeTree({ id, latitude, longitude, commonName: species.commonName, genus: species.genus, species: species.species, cultivar: species.cultivar ?? null, heightM, diameterCm, canopySpreadM, canopyProvenance, edibility: species.edibility, bloom: species.bloom, harvest: species.harvest, address, source: { label: 'City of Vancouver Open Data', id: sourceId }, curated: false });
   });
   for (const [id, measurement] of Object.entries(treeMeasurements)) {
     if (!ids.has(id)) throw new TypeError(`Orphan tree measurement ${id}`);

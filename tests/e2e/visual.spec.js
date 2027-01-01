@@ -17,7 +17,7 @@ for (const { name, viewport } of viewports) {
     await waitForApp(page);
     await selectFirstSearchResult(page);
     await page.locator('#map').evaluate(map => {
-      map.style.background = 'oklch(0.91 0.02 160)';
+      map.style.background = '#f3f4fa';
       for (const child of map.children) child.setAttribute('hidden', '');
     });
     await test.expect(page.locator('.app-shell')).toHaveScreenshot(`${name}-selected-tree.png`, {

@@ -28,4 +28,5 @@ jobs:
           git checkout -b chore/refresh-visual-baselines
           git add tests/e2e/visual.spec.js-snapshots/
           git commit -m "chore: refresh visual baselines for ubuntu/chromium" || echo "No changes to commit"
+          git fetch origin chore/refresh-visual-baselines || true
           git push --force-with-lease origin chore/refresh-visual-baselines

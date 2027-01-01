@@ -1,1 +1,84 @@
-{"name":"Treeways","short_name":"Treeways","start_url":"/","display":"standalone","background_color":"#f8f6ef","theme_color":"#f8f6ef","icons":[{"src":"/icon.svg","type":"image/svg+xml","sizes":"any","purpose":"any"},{"src":"/icon-192.png","type":"image/png","sizes":"192x192","purpose":"any maskable"},{"src":"/icon-512.png","type":"image/png","sizes":"512x512","purpose":"any maskable"}]}
+{
+  "id": "/",
+  "name": "Treeways",
+  "short_name": "Treeways",
+  "description": "Discover nearby blossoms, notable canopy trees, and instant walking loops across Vancouver's public trees — offline-ready with zero account required.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3f4fa",
+  "theme_color": "#f3f4fa",
+  "categories": ["navigation", "travel", "education"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192-maskable.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-512-maskable.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "15-min walk nearby",
+      "short_name": "15 min walk",
+      "description": "Generate an auto-suggested walking loop around your position.",
+      "url": "/?walk=15",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Flowers & blossoms",
+      "short_name": "Blossoms",
+      "description": "Filter nearby tree highlights to flowering families.",
+      "url": "/?intent=blossoms",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Reviewed trails",
+      "short_name": "Trails",
+      "description": "Browse human-reviewed neighbourhood canopy trails.",
+      "url": "/?view=trails",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/mobile-discover.webp",
+      "sizes": "390x884",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Discover nearby blossoms and start a 15-minute walk in two taps"
+    },
+    {
+      "src": "/screenshots/wide-atlas.webp",
+      "sizes": "1280x800",
+      "type": "image/webp",
+      "form_factor": "wide",
+      "label": "Treeways desktop field guide and interactive Vancouver tree atlas"
+    }
+  ]
+}

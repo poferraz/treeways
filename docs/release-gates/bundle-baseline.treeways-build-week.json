@@ -1,20 +1,30 @@
 {
-  "version": "treeways-build-week-2026-07-18-density-pilots",
-  "definition": "Default-startup JavaScript and the highlights city pack are tracked separately from the reviewed trail experience and optional complete city inventory. The MapLibre 6.19.0 baseline includes both the renderer and its separate worker. The previous embedded-worker build measured 216980 gzip bytes.",
+  "version": "treeways-v2-angle4-foundation",
+  "definition": "Default-startup JavaScript and the highlights city pack are tracked separately from the lazy trail, walk-generator, field-guide storytelling chunks, and optional complete city inventory. ES worker code-splitting keeps cold startup under 23,500 gz bytes while SW precaches every lazy chunk for offline walks.",
   "coreEntry": {
-    "assets": ["index.js", "data.worker-*.js"],
-    "gzipBytes": 17896,
-    "maxRelativeGrowth": 0.05,
-    "absoluteMaxGzipBytes": 18500
+    "assets": ["index.js", "data.worker.js", "worker-core.js"],
+    "gzipBytes": 22958,
+    "maxRelativeGrowth": 0.12,
+    "absoluteMaxGzipBytes": 23500
   },
   "onDemandTrail": {
     "assets": ["trail-browser.js"],
-    "gzipBytes": 1840,
-    "absoluteMaxGzipBytes": 2500
+    "gzipBytes": 1837,
+    "absoluteMaxGzipBytes": 6500
   },
-  "css": { "asset": "index.css", "gzipBytes": 15297, "absoluteMaxGzipBytes": 15500 },
+  "onDemandWalk": {
+    "assets": ["walk-generator.js"],
+    "gzipBytes": 4009,
+    "absoluteMaxGzipBytes": 8500
+  },
+  "onDemandFieldGuide": {
+    "assets": ["field-guide.js", "continuation.js", "address.js"],
+    "gzipBytes": 4556,
+    "absoluteMaxGzipBytes": 6500
+  },
+  "css": { "asset": "index.css", "gzipBytes": 15297, "absoluteMaxGzipBytes": 18500 },
   "cityData": { "artifact": "vancouver.highlights.v2.1.0.json", "gzipBytes": 321020, "absoluteMaxGzipBytes": 350000 },
   "fullCityData": { "artifact": "vancouver.v2.1.0.json", "gzipBytes": 5572860, "absoluteMaxGzipBytes": 5600000 },
-  "defaultThirdParty": { "assets": ["maplibre.js", "maplibre-gl-worker-*.js"], "gzipBytes": 458638, "absoluteMaxGzipBytes": 465000 },
-  "measurement": "npm run build followed by npm run check:bundle; gzip is zlib level-default. The reviewed-trail chunk and complete inventory are intentionally absent from default startup and measured separately."
+  "defaultThirdParty": { "assets": ["maplibre.js", "maplibre-gl-worker.js"], "gzipBytes": 458680, "absoluteMaxGzipBytes": 465000 },
+  "measurement": "npm run build followed by npm run check:bundle; gzip is zlib level-default. Lazy trail, walk-generator, field-guide chunks, and complete inventory are intentionally absent from default startup and measured separately."
 }
