@@ -460,7 +460,7 @@
   z-index: 15;
   right: max(12px, var(--inset-right));
   left: max(12px, var(--inset-left));
-  bottom: calc(14px + var(--inset-bottom));
+  bottom: calc(66px + var(--inset-bottom));
   display: flex;
   min-height: 52px;
   align-items: center;
@@ -518,7 +518,7 @@
   .search ul { position: absolute; top: calc(100% + 6px); left: 0; right: 0; }
   .map-actions-dock { z-index: 5; right: auto; bottom: 16px; left: 12px; width: 400px; flex-direction: column-reverse; align-items: stretch; }
   .offline-notice { left: auto; bottom: 12px; max-width: 380px; }
-  .sw-update-pill { left: auto; width: 360px; }
+  .sw-update-pill { left: auto; bottom: 14px; width: 360px; }
 }
 
 @media (min-width: 1024px) {

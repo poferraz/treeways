@@ -74,7 +74,7 @@ export class MapController {
   }
 
   select(id) {
-    if (this.isContextLost) return;
+    if (this.isContextLost || !this.map.getSource('trees')) return;
     if (this.selectedId) this.map.setFeatureState({ source: 'trees', id: this.selectedId }, { selected: false });
     this.selectedId = id;
     if (id) this.map.setFeatureState({ source: 'trees', id }, { selected: true });

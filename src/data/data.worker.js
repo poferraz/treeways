@@ -4,12 +4,16 @@ import { createSpatialIndex, distanceMeters, nearest, queryBounds, queryRadius }
 import { matchesIntentFilter } from '../domain/tree-categories.js';
 import { toFeature } from '../domain/tree.js';
 
-let trees = [];
-let byId = new Map();
-let searchIndex = [];
-let spatialIndex = createSpatialIndex([]);
-let trails = [];
-let trailMembership = {};
+// Idempotent singleton state guards against WebKit re-evaluating a worker entry URL
+// if a dynamic import() ever resolves back to the worker module graph.
+const state = (globalThis.__treewaysWorkerState ??= {
+  trees: [],
+  byId: new Map(),
+  searchIndex: [],
+  spatialIndex: createSpatialIndex([]),
+  trails: [],
+  trailMembership: {}
+});
 
 function reply(id, result, error) {
   if (error) {
@@ -35,23 +39,23 @@ async function loadCity(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Could not load city pack (${response.status})`);
   const pack = await response.json();
-  trees = decodeTreePack(pack);
-  trails = pack.trails ?? [];
-  trailMembership = pack.trailMembership ?? {};
-  byId = new Map(trees.map(tree => [tree.id, tree]));
-  searchIndex = createSearchIndex(trees);
-  spatialIndex = createSpatialIndex(trees);
+  state.trees = decodeTreePack(pack);
+  state.trails = pack.trails ?? [];
+  state.trailMembership = pack.trailMembership ?? {};
+  state.byId = new Map(state.trees.map(tree => [tree.id, tree]));
+  state.searchIndex = createSearchIndex(state.trees);
+  state.spatialIndex = createSpatialIndex(state.trees);
   return {
-    count: trees.length,
+    count: state.trees.length,
     packKind: pack.packKind ?? 'complete',
-    trails,
-    trailMembershipCount: Object.keys(trailMembership).length,
+    trails: state.trails,
+    trailMembershipCount: Object.keys(state.trailMembership).length,
     highlightSelection: pack.highlightSelection ?? null
   };
 }
 
 function queryViewportFeatures(bounds, intentId = 'all', limit = 6509) {
-  const matches = queryBounds(spatialIndex, bounds, tree => matchesIntentFilter(tree, intentId));
+  const matches = queryBounds(state.spatialIndex, bounds, tree => matchesIntentFilter(tree, intentId));
   const slice = matches.length > limit ? matches.slice(0, limit) : matches;
   return {
     type: 'FeatureCollection',
@@ -62,9 +66,9 @@ function queryViewportFeatures(bounds, intentId = 'all', limit = 6509) {
 
 function queryNearby(origin, radiusM = 800, intentId = 'all', limit = 12) {
   const filter = tree => matchesIntentFilter(tree, intentId);
-  const matches = queryRadius(spatialIndex, origin, radiusM, filter);
+  const matches = queryRadius(state.spatialIndex, origin, radiusM, filter);
   if (matches.length === 0) {
-    const fallback = nearest(spatialIndex, origin, limit, filter);
+    const fallback = nearest(state.spatialIndex, origin, limit, filter);
     return {
       totalMatched: fallback.length,
       items: fallback.map(({ tree, distance }) => ({ ...tree, distance: Math.round(distance) }))
@@ -80,10 +84,10 @@ function queryNearby(origin, radiusM = 800, intentId = 'all', limit = 12) {
 }
 
 async function getTreeContext(treeId, origin = null) {
-  const tree = byId.get(String(treeId)) ?? null;
+  const tree = state.byId.get(String(treeId)) ?? null;
   if (!tree) return null;
-  const trailIds = trailMembership[String(treeId)] ?? [];
-  const localPool = queryRadius(spatialIndex, tree, 600);
+  const trailIds = state.trailMembership[String(treeId)] ?? [];
+  const localPool = queryRadius(state.spatialIndex, tree, 600);
   const [{ buildFieldGuideProfile }, { selectNextDestinations }] = await Promise.all([
     import('../domain/field-guide.js'),
     import('../domain/continuation.js')
@@ -92,28 +96,31 @@ async function getTreeContext(treeId, origin = null) {
     tree,
     trailIds,
     fieldGuide: buildFieldGuideProfile(tree, trailIds, origin),
-    nextDestinations: selectNextDestinations(tree, localPool, trails, trailIds, origin)
+    nextDestinations: selectNextDestinations(tree, localPool, state.trails, trailIds, origin)
   };
 }
 
-self.onmessage = async ({ data: { id, method, args = [] } }) => {
-  try {
-    let result;
-    if (method === 'loadCity') result = await loadCity(...args);
-    else if (method === 'search') result = search(searchIndex, ...args);
-    else if (method === 'getSpeciesMatches') result = searchGrouped(searchIndex, trails, ...args);
-    else if (method === 'nearest') result = nearest(spatialIndex, ...args);
-    else if (method === 'queryBounds') result = queryBounds(spatialIndex, ...args);
-    else if (method === 'queryViewportFeatures') result = queryViewportFeatures(...args);
-    else if (method === 'queryNearby') result = queryNearby(...args);
-    else if (method === 'generateWalk') {
-      const { generateWalkAroundOrigin } = await import('../domain/walk-generator.js');
-      result = generateWalkAroundOrigin(trees, args[0], args[1]);
-    } else if (method === 'getTreeContext') result = await getTreeContext(...args);
-    else if (method === 'getTree') result = byId.get(String(args[0])) ?? null;
-    else throw new TypeError(`Unknown worker method: ${method}`);
-    reply(id, result);
-  } catch (error) {
-    reply(id, null, error);
-  }
-};
+if (!globalThis.__treewaysWorkerBound) {
+  globalThis.__treewaysWorkerBound = true;
+  self.onmessage = async ({ data: { id, method, args = [] } }) => {
+    try {
+      let result;
+      if (method === 'loadCity') result = await loadCity(...args);
+      else if (method === 'search') result = search(state.searchIndex, ...args);
+      else if (method === 'getSpeciesMatches') result = searchGrouped(state.searchIndex, state.trails, ...args);
+      else if (method === 'nearest') result = nearest(state.spatialIndex, ...args);
+      else if (method === 'queryBounds') result = queryBounds(state.spatialIndex, ...args);
+      else if (method === 'queryViewportFeatures') result = queryViewportFeatures(...args);
+      else if (method === 'queryNearby') result = queryNearby(...args);
+      else if (method === 'generateWalk') {
+        const { generateWalkAroundOrigin } = await import('../domain/walk-generator.js');
+        result = generateWalkAroundOrigin(state.trees, args[0], args[1]);
+      } else if (method === 'getTreeContext') result = await getTreeContext(...args);
+      else if (method === 'getTree') result = state.byId.get(String(args[0])) ?? null;
+      else throw new TypeError(`Unknown worker method: ${method}`);
+      reply(id, result);
+    } catch (error) {
+      reply(id, null, error);
+    }
+  };
+}

@@ -2,7 +2,7 @@
   "version": "treeways-v2-angle4-foundation",
   "definition": "Default-startup JavaScript and the highlights city pack are tracked separately from the lazy trail, walk-generator, field-guide storytelling chunks, and optional complete city inventory. ES worker code-splitting keeps cold startup under 23,500 gz bytes while SW precaches every lazy chunk for offline walks.",
   "coreEntry": {
-    "assets": ["index.js", "data.worker.js"],
+    "assets": ["index.js", "data.worker.js", "worker-core.js"],
     "gzipBytes": 22958,
     "maxRelativeGrowth": 0.12,
     "absoluteMaxGzipBytes": 23500
