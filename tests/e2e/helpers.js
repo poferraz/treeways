@@ -12,7 +12,7 @@ export async function selectFirstSearchResult(page, query = 'apple') {
   const option = page.getByRole('option').first();
   await expect(option).toBeVisible();
   await option.click();
-  await expect(page.getByRole('button', { name: 'Add to route' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Add .* to walk/i })).toBeVisible();
 }
 
 export async function selectFirstSearchResultByKeyboard(page, query = 'apple') {
@@ -21,7 +21,7 @@ export async function selectFirstSearchResultByKeyboard(page, query = 'apple') {
   await expect(page.getByRole('option').first()).toBeVisible();
   await search.press('ArrowDown');
   await search.press('Enter');
-  await expect(page.getByRole('button', { name: 'Add to route' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Add .* to walk/i })).toBeVisible();
 }
 
 // Keep the real renderer, map worker, city pack and trail geometry. Only the

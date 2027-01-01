@@ -1,4 +1,5 @@
 import { scientificName, titleCase } from './format.js';
+import { svgIcon } from './icons.js';
 
 export function createSearch({ search, onSelect }) {
   const form = document.createElement('form');
@@ -12,14 +13,14 @@ export function createSearch({ search, onSelect }) {
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-autocomplete', 'list');
   input.setAttribute('aria-expanded', 'false');
-  input.placeholder = 'Search';
+  input.placeholder = 'Search…';
   const list = document.createElement('ul');
   list.hidden = true;
   list.id = 'search-results';
   list.setAttribute('role', 'listbox');
   list.setAttribute('aria-label', 'Matching tree specimens');
   input.setAttribute('aria-controls', list.id);
-  form.append(label, input, list);
+  form.append(label, svgIcon('search'), input, list);
 
   let results = [];
   let active = -1;

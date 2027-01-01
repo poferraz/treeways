@@ -3,16 +3,16 @@ type: object
 title: Design Tokens & Theme
 description: Locked Gate 3 Pantone tokens in DESIGN.md vs pre-Angle-5 tokens.css
 cluster: 04_ui-and-design
-universe: leftover
+universe: live
 status: verified
-verified_commit: "11b054e"
+verified_commit: "8850b95"
 verified_date: "2027-01-01"
 entity: src/styles/tokens.css
 ---
 
 # Design Tokens & Theme
 
-CSS custom property layer (`src/styles/tokens.css`) implementing Daylight and Dusk surfaces. **Status note:** `DESIGN.md` holds the **live** locked Gate 3 Pantone Open Coastal Canopy Atlas tokens; `src/styles/tokens.css` is **leftover** warm-paper OKLCH values awaiting Angle 5 replacement.
+CSS custom property layer (`src/styles/tokens.css`) implementing the locked Gate 3 Pantone Open Coastal Canopy Atlas Daylight (`#f3f4fa`) and Dusk (`#0c101a`) palette, borderless planes, and safe-area inset tokens.
 
 ## Why this shape
 

@@ -12,7 +12,7 @@ entity: src/domain/field-guide.js
 
 # Field Guide & Continuation
 
-Domain engine (`field-guide.js`, `continuation.js`) turning a single tree record into a Record-vs-Reference card with honest caution rules and *"Where else nearby"* continuation links. **Status note:** the domain engine is **live** (Angle 4); `src/ui/{tree-inspector,route-builder,trail-browser}.js` remain **leftover** UI renderers awaiting Angle 5 wiring.
+Domain engine (`field-guide.js`, `continuation.js`) and lazy Angle 5 panel (`src/ui/field-guide-panel.js`) turning a single tree record into a Record-vs-Reference card with honest caution rules and *"Where else can I go?"* continuation links.
 
 ## Why this shape
 
