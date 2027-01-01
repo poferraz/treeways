@@ -18,7 +18,29 @@ export class DataWorkerClient {
       }
     };
   }
-  call(method, ...args) { const id = ++this.nextId; return new Promise((resolve, reject) => { this.pending.set(id, { resolve, reject }); this.worker.postMessage({ id, method, args }); }); }
-  loadCity(url) { return this.call('loadCity', url); } search(query, limit) { return this.call('search', query, limit); } nearest(point) { return this.call('nearest', point); } queryBounds(bounds) { return this.call('queryBounds', bounds); } getTree(id) { return this.call('getTree', id); }
-  terminate() { this.worker.terminate(); for (const { reject } of this.pending.values()) reject(new DOMException('Worker terminated', 'AbortError')); this.pending.clear(); }
+
+  call(method, ...args) {
+    const id = ++this.nextId;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.worker.postMessage({ id, method, args });
+    });
+  }
+
+  loadCity(url) { return this.call('loadCity', url); }
+  search(query, limit) { return this.call('search', query, limit); }
+  getSpeciesMatches(query, origin, limitPerGroup) { return this.call('getSpeciesMatches', query, origin, limitPerGroup); }
+  nearest(point, limit) { return this.call('nearest', point, limit); }
+  queryBounds(bounds) { return this.call('queryBounds', bounds); }
+  queryViewportFeatures(bounds, intentId, limit) { return this.call('queryViewportFeatures', bounds, intentId, limit); }
+  queryNearby(origin, radiusM, intentId, limit) { return this.call('queryNearby', origin, radiusM, intentId, limit); }
+  generateWalk(origin, options) { return this.call('generateWalk', origin, options); }
+  getTreeContext(treeId, origin) { return this.call('getTreeContext', treeId, origin); }
+  getTree(id) { return this.call('getTree', id); }
+
+  terminate() {
+    this.worker.terminate();
+    for (const { reject } of this.pending.values()) reject(new DOMException('Worker terminated', 'AbortError'));
+    this.pending.clear();
+  }
 }

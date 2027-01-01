@@ -18,6 +18,19 @@ export class MapController {
     });
     this.selectedId = null;
     this.locationMarker = null;
+    this.isContextLost = false;
+    this.canvas = this.map.getCanvas?.() ?? null;
+    this.handleContextLost = event => {
+      event.preventDefault();
+      this.isContextLost = true;
+    };
+    this.handleContextRestored = () => {
+      this.isContextLost = false;
+      this.map.resize();
+      this.map.triggerRepaint?.();
+    };
+    this.canvas?.addEventListener?.('webglcontextlost', this.handleContextLost);
+    this.canvas?.addEventListener?.('webglcontextrestored', this.handleContextRestored);
     this.map.on('load', () => {
       addTreeLayers(this.map);
       addRouteLayers(this.map);
@@ -44,10 +57,12 @@ export class MapController {
   }
 
   setTrees(trees) {
+    if (this.isContextLost) return;
     setTreeDataWhenReady(this.map, trees);
   }
 
   select(id) {
+    if (this.isContextLost) return;
     if (this.selectedId) this.map.setFeatureState({ source: 'trees', id: this.selectedId }, { selected: false });
     this.selectedId = id;
     if (id) this.map.setFeatureState({ source: 'trees', id }, { selected: true });
@@ -90,6 +105,8 @@ export class MapController {
   }
 
   destroy() {
+    this.canvas?.removeEventListener?.('webglcontextlost', this.handleContextLost);
+    this.canvas?.removeEventListener?.('webglcontextrestored', this.handleContextRestored);
     this.locationMarker?.remove();
     this.map.remove();
   }

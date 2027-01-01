@@ -1,19 +1,49 @@
+import { classifyGiant } from './giant.js';
+
 export const FLOWERING_FAMILY_GENERA = Object.freeze(['PRUNUS', 'MALUS', 'MAGNOLIA', 'CORNUS']);
 export const FRUIT_FAMILY_GENERA = Object.freeze(['MALUS', 'PYRUS', 'PRUNUS', 'FICUS']);
 
 const FLOWERING_GENERA = new Set(FLOWERING_FAMILY_GENERA);
 const FRUIT_GENERA = new Set(FRUIT_FAMILY_GENERA);
 
+export const INTENT_FILTERS = Object.freeze([
+  Object.freeze({ id: 'all', label: 'All highlights', shortLabel: 'All' }),
+  Object.freeze({ id: 'blossoms', label: 'Flowers & blossoms', shortLabel: 'Blossoms' }),
+  Object.freeze({ id: 'cherries', label: 'Cherry blossoms', shortLabel: 'Cherries' }),
+  Object.freeze({ id: 'fruit', label: 'Fruit-tree families', shortLabel: 'Fruit' }),
+  Object.freeze({ id: 'maples', label: 'Maples', shortLabel: 'Maples' }),
+  Object.freeze({ id: 'big-shade', label: 'Big shade & giants', shortLabel: 'Big shade' })
+]);
+
 export function isFloweringFamily(tree) {
-  return FLOWERING_GENERA.has(String(tree.genus).toUpperCase());
+  return FLOWERING_GENERA.has(String(tree?.genus ?? '').toUpperCase());
 }
 
 export function isFruitFamily(tree) {
-  return FRUIT_GENERA.has(String(tree.genus).toUpperCase());
+  return FRUIT_GENERA.has(String(tree?.genus ?? '').toUpperCase());
 }
 
 export function isLargeRecordedTree(tree) {
-  return Number(tree.heightM) >= 15 || Number(tree.diameterCm) >= 100;
+  return Number(tree?.heightM) >= 15 || Number(tree?.diameterCm) >= 100;
+}
+
+export function matchesIntentFilter(tree, intentId = 'all') {
+  const normalized = String(intentId ?? 'all').toLowerCase();
+  if (normalized === 'all' || normalized === '') return true;
+  if (normalized === 'blossoms' || normalized === 'flowering-families') return isFloweringFamily(tree);
+  if (normalized === 'cherries' || normalized === 'cherry-blossoms') {
+    return String(tree?.genus ?? '').toUpperCase() === 'PRUNUS'
+      && String(tree?.commonName ?? '').toUpperCase().includes('CHERRY');
+  }
+  if (normalized === 'fruit' || normalized === 'fruit-families' || normalized === 'fruit-tree-families') {
+    return isFruitFamily(tree);
+  }
+  if (normalized === 'maples') return String(tree?.genus ?? '').toUpperCase() === 'ACER';
+  if (normalized === 'big-shade' || normalized === 'giants' || normalized === 'recorded-size') {
+    return classifyGiant(tree).isGiant || isLargeRecordedTree(tree);
+  }
+  if (normalized === 'big-trunks') return Number(tree?.diameterCm) >= 100;
+  return true;
 }
 
 export function treeMarkerCategory(tree) {

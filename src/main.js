@@ -22,8 +22,11 @@ import { routeSummary } from './ui/route-summary.js';
 import { getLocation } from './services/geolocation.js';
 import { createStatusRegion } from './ui/status-region.js';
 import { createConnectivity } from './services/connectivity.js';
+import { createWebPlatformAdapter } from './services/platform.js';
 import { classifyGiant } from './domain/giant.js';
 import { orderedClusterStops } from './domain/trails.js';
+
+const platform = createWebPlatformAdapter();
 
 const initialState = {
   city: null,
@@ -32,7 +35,7 @@ const initialState = {
   filters: { kind: 'all' },
   sheet: 'peek',
   location: null,
-  theme: localStorage.getItem('theme') ?? 'daylight',
+  theme: platform.getPref('theme', 'daylight'),
   route: { stops: [], version: 0, status: 'idle', geometry: null, distance: null, duration: null },
   error: null
 };
@@ -58,7 +61,9 @@ let inventoryMode = 'highlights';
 async function start() {
   shell = createAppShell();
   document.body.replaceChildren(shell.app);
-  document.documentElement.dataset.theme = store.getState().theme;
+  const initialTheme = store.getState().theme;
+  document.documentElement.dataset.theme = initialTheme;
+  platform.setSystemThemeColor(initialTheme);
   status = createStatusRegion();
   shell.app.append(status.element);
   shell.inspector.innerHTML = loadingMarkup();
@@ -162,7 +167,8 @@ function createThemeButton() {
   button.addEventListener('click', () => {
     const value = document.documentElement.dataset.theme === 'dusk' ? 'daylight' : 'dusk';
     document.documentElement.dataset.theme = value;
-    localStorage.setItem('theme', value);
+    platform.setPref('theme', value);
+    platform.setSystemThemeColor(value);
     updateLabel();
   });
   updateLabel();
@@ -420,4 +426,4 @@ start().catch(error => {
   console.error(error);
 });
 
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
+if ('serviceWorker' in navigator) addEventListener('load', () => { void platform.swUpdates.register('/sw.js'); });
